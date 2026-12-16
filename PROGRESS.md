@@ -9,3 +9,4 @@
 - Ran ServiceWatch in desktop and mobile Playwright viewports and verified the trusted ParcelCounter deployment, backup and restoration on a disposable Docker network.
 - Dry-ran the Claude Code and Pi comparison against the Strata profile. Live inference remains pending.
 - Added the host's `codex-strata` launcher as a separate harness with its compact model profile, isolated Codex home and existing Strata credential lookup. Verified doctor and the dry-run plan.
+- Repaired the five-launcher utility setup. The runner creates Codex home before launch, supplies the Strata credential and provider identity to wrapped agents, and checks the full matrix before queueing runs. Added PowerShell to the Nix shell. All five live Strata diagnostics passed.

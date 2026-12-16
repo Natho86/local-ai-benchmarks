@@ -1,11 +1,12 @@
 name: qwen4-35b-a3b
 provider: strata
-model_id: qwen4-35b-a3b
+model_id: qwen4-35b-a3b-compact
 endpoint:
   anthropic_url_env: STRATA_ANTHROPIC_URL
   openai_url_env: STRATA_OPENAI_URL
   responses_url_env: STRATA_OPENAI_URL
   api_key_env: STRATA_API_KEY
+  api_key_config_path: strata/api-key
 parameters:
   context_window: null
   max_output_tokens: null

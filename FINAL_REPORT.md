@@ -27,19 +27,19 @@ and execution measurements feed HTML, JSON, CSV and Markdown reports.
 
 | Harness | Implemented integration | Verified here |
 | --- | --- | --- |
-| Claude Code | Headless stream JSON and explicit Anthropic gateway | Installed CLI 2.1.332 flags and version, fixture-tested launch configuration |
-| Pi | JSON mode and per-run OpenAI-compatible model declarations | Upstream interface and fixture-tested launch configuration |
+| Claude Code | Headless stream JSON and explicit Anthropic gateway | Installed CLI 2.1.332 completed the exact-text diagnostic against Strata |
+| Pi | JSON mode and per-run OpenAI-compatible model declarations | Installed CLI 1.6.1 completed the exact-text diagnostic against Strata |
 | Codex | JSON events with a custom Responses provider | Installed CLI 0.172.0 flags and version |
-| Codex on Strata | Host `codex-strata` launcher with an isolated Codex home | Installed launcher and credential validated by doctor, fixture-tested execution and credential redaction |
-| OpenCode | JSON run mode with an explicit compatible provider | Upstream interface |
-| oh-my-pi | JSON mode and per-run provider configuration | Upstream interface |
+| Codex on Strata | Host `codex-strata` launcher with an isolated Codex home | Installed launcher completed the exact-text diagnostic against Strata, with fixture-tested credential redaction |
+| OpenCode | JSON run mode with an explicit compatible provider | Installed CLI 2.4.1 completed the exact-text diagnostic against Strata |
+| oh-my-pi | JSON mode and per-run provider configuration | Installed CLI 19.7.0 completed the exact-text diagnostic against Strata |
 | Direct API | Text diagnostics through OpenAI-compatible Chat Completions | Synthetic streaming response, usage extraction, redirect and origin policy |
 | Mock | Local fixture harness, including failure and process cleanup modes | End-to-end executions and persisted results |
 
 The Strata profile uses the documented Anthropic and OpenAI base URLs. The optional
-Strata telemetry collector reads the numeric `/metrics` response. Live Strata traffic,
-Pi runtime compatibility, native agent session continuation and real remote telemetry
-remain unverified. [Strata engine and server reference](https://github.com/Niko1221/Strata/blob/main/docs/DETAILS.md)
+Strata telemetry collector reads the numeric `/metrics` response. Live diagnostics
+verify basic launcher connectivity and text responses. Full utility execution, native agent session
+continuation and real remote telemetry remain unverified. [Strata engine and server reference](https://github.com/Niko1221/Strata/blob/main/docs/DETAILS.md)
 
 ## Benchmark inventory
 
@@ -59,12 +59,13 @@ remain unverified. [Strata engine and server reference](https://github.com/Niko1
 
 ## Validation
 
-- All 26 framework tests passed under Python 3.12 in the pinned Nix shell and Python 3.14 in a virtual environment. Ruff lint and format checks passed.
+- All 27 framework tests passed under Python 3.12 in the pinned Nix shell and Python 3.14 in a virtual environment. Ruff lint and format checks passed.
 - The 23 reference tasks produced 72 passing checks and zero failures. Six checks were unsupported in this environment. They were native Windows validation, PSScriptAnalyzer and four manual rubric items. Linux PowerShell fixture checks passed.
 - The ServiceWatch Playwright probe passed at desktop and mobile widths. The probe routes requests through Flask’s in-process test client.
 - A real network-disabled Docker container passed the evaluator isolation smoke test. The documented evaluator image passed all eight Bash reference checks. The trusted ParcelCounter project passed network-isolated Compose startup, health, PostgreSQL persistence, backup and restoration.
 - The Nix flake evaluated on both declared Linux architectures. The x86-64 development shell ran the mock end to end. HTML, JSON, CSV and Markdown generation passed the framework tests.
 - The Strata sample expanded to 30 planned runs. CI configuration is present, including a native Windows inventory job. The hosted CI workflow remains unverified.
+- All five configured local launchers passed the exact-text diagnostic against Strata. The 45-run utilities matrix passed preflight with PowerShell available in the Nix shell.
 
 ## Isolation and remaining work
 

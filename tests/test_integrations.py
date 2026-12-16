@@ -41,12 +41,11 @@ def test_claude_and_pi_explicit_routing(monkeypatch, tmp_path):
     assert claude.stdin == "prompt"
     assert "AWS_ACCESS_KEY_ID" not in claude.env
     pi = ADAPTERS["pi"].prepare(local_model(), backend, tmp_path, "prompt", {})
-    provider = json.loads((tmp_path / "home/pi/models.json").read_text())["providers"][
-        "bench-local"
-    ]
+    provider = json.loads((tmp_path / "home/pi/models.json").read_text())["providers"]["strata"]
     assert provider["apiKey"] == "$BENCH_INFERENCE_KEY"
     assert provider["models"][0]["contextWindow"] == 32768
-    assert "bench-local/lab-35b" in pi.argv
+    assert "strata/lab-35b" in pi.argv
+    assert pi.env["STRATA_API_KEY"] == "synthetic-benchmark-key"
     monkeypatch.delenv("TEST_INFERENCE_URL")
     with pytest.raises(ValueError, match="explicit HTTP"):
         ADAPTERS["pi"].prepare(local_model(), backend, tmp_path, "prompt", {})

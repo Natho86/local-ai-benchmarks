@@ -6,6 +6,7 @@ import ipaddress
 import json
 import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -23,7 +24,10 @@ class Adapter:
     supported: frozenset[str] = frozenset()
 
     def version(self) -> str | None:
-        return host_command([self.executable, "--version"]) if self.executable else "built-in"
+        if not self.executable:
+            return "built-in"
+        with tempfile.TemporaryDirectory(prefix="ai-bench-version-") as home:
+            return host_command([self.executable, "--version"], env=clean_env(home))
 
     def validate_model(self, model: Model) -> None:
         if self.protocol:
@@ -56,8 +60,11 @@ class Adapter:
             raise ValueError(f"Install {self.executable} or configure an isolated image")
         assert self.protocol
         url, key = model.connection(self.protocol)
+        provider_id = "strata" if model.provider == "strata" else "bench-local"
         if key:
             env["BENCH_INFERENCE_KEY"] = key
+            if model.provider == "strata":
+                env["STRATA_API_KEY"] = key
         if execution.get("strict_local"):
             if self.name != "api":
                 raise ValueError(
@@ -121,7 +128,7 @@ class Adapter:
                 "json",
                 "--no-session",
                 "--model",
-                f"bench-local/{model.model_id}",
+                f"{provider_id}/{model.model_id}",
             ]
             if self.name == "pi":
                 provider["apiKey"] = "$BENCH_INFERENCE_KEY" if key else "local"
@@ -135,7 +142,7 @@ class Adapter:
                 folder = data / ".omp/agent"
                 filename = "models.yml"
             folder.mkdir(parents=True)
-            (folder / filename).write_text(json.dumps({"providers": {"bench-local": provider}}))
+            (folder / filename).write_text(json.dumps({"providers": {provider_id: provider}}))
             return Invocation(cli, env, prompt)
         if self.name == "codex":
             settings = [
@@ -149,17 +156,17 @@ class Adapter:
             argv = ["--model", model.model_id]
             for setting in settings:
                 argv.extend(["-c", setting])
-            return codex_invocation(self.executable or "codex", home, env, argv, prompt)
+            return codex_invocation(self.executable or "codex", staging, home, env, argv, prompt)
         if self.name == "opencode":
             env["OPENCODE_CONFIG_CONTENT"] = json.dumps(
                 {
-                    "model": f"bench-local/{model.model_id}",
+                    "model": f"{provider_id}/{model.model_id}",
                     "policies": [
                         {"action": "provider.use", "resource": "*", "effect": "deny"},
-                        {"action": "provider.use", "resource": "bench-local", "effect": "allow"},
+                        {"action": "provider.use", "resource": provider_id, "effect": "allow"},
                     ],
                     "providers": {
-                        "bench-local": {
+                        provider_id: {
                             "package": "@opencode/ai/providers/openai-compatible",
                             "name": "Benchmark",
                             "env": ["BENCH_INFERENCE_KEY"],
@@ -183,7 +190,7 @@ class Adapter:
                     "--format",
                     "json",
                     "--model",
-                    f"bench-local/{model.model_id}",
+                    f"{provider_id}/{model.model_id}",
                     prompt,
                 ],
                 env,
@@ -193,11 +200,13 @@ class Adapter:
 
 def codex_invocation(
     executable: str,
+    staging: Path,
     home: str,
     env: dict[str, str],
     options: list[str],
     prompt: str,
 ) -> Invocation:
+    (staging / "home" / "codex").mkdir(parents=True, exist_ok=True)
     return Invocation(
         [
             executable,
@@ -244,7 +253,7 @@ class CodexStrataAdapter(Adapter):
             raise ValueError("Install codex-strata on PATH")
         home = backend.home(staging)
         env = {**clean_env(home), "STRATA_API_KEY": self.strata_key(model)}
-        return codex_invocation(executable, home, env, [], prompt)
+        return codex_invocation(executable, staging, home, env, [], prompt)
 
 
 def enforce_origin(url: str, permitted: list[str]) -> None:

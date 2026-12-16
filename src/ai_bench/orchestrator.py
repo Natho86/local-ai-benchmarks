@@ -89,6 +89,45 @@ class Runner:
     def private(self, task_id: str) -> Path:
         return self.catalog.root / "private-evaluators" / task_id
 
+    def preflight(self, plan: list[dict]) -> None:
+        issues = {}
+        checked_models = set()
+        checked_tools = set()
+        for job in plan:
+            adapter = self.adapters[job["harness"]]
+            model_name, task_id = job["model"], job["task"]
+            settings = job["execution"]
+            backend = Backend(settings.get("backend", "local"), settings)
+            pair = (adapter.name, model_name)
+            if pair not in checked_models:
+                checked_models.add(pair)
+                try:
+                    backend.check(agent=adapter.name not in {"api", "mock"})
+                    if backend.kind == "local" and not adapter.version():
+                        raise ValueError(f"{adapter.executable} did not report its version")
+                    adapter.validate_model(self.catalog.models[model_name])
+                except (OSError, ValueError) as exc:
+                    issues[f"{adapter.name} / {model_name}"] = str(exc)
+            if (
+                backend.kind == "local"
+                and adapter.name not in {"api", "mock"}
+                and task_id not in checked_tools
+            ):
+                checked_tools.add(task_id)
+                if task_id == "06":
+                    issues[f"Task {task_id}"] = (
+                        "Security review requires isolated candidate execution"
+                    )
+                missing = self.missing_tools(task_id)
+                if missing:
+                    issues[f"Task {task_id}"] = "Missing candidate tools: " + ", ".join(missing)
+        if issues:
+            reasons = "\n".join(f"  {label} — {reason}" for label, reason in issues.items())
+            raise ValueError(f"Benchmark preflight failed\n{reasons}")
+
+    def missing_tools(self, task_id: str) -> list[str]:
+        return [tool for tool in self.catalog.tasks[task_id].requirements if not shutil.which(tool)]
+
     def create(self, definition: dict, plan: list[dict]) -> str:
         fingerprints: dict[str, str] = {}
         secrets = set()
@@ -127,13 +166,21 @@ class Runner:
                 ):
                     raise ValueError(f"Task {task.id} changed since the experiment was created")
                 run_id = self.db.start(experiment_id, position)
-                status = self.run(run_id, experiment_id, job)
-                print(json.dumps({"run_id": run_id, "status": status, "task": task.id}), flush=True)
-                if status == "cancelled":
+                summary = self.run(run_id, experiment_id, job)
+                result = {
+                    "run_id": run_id,
+                    "status": summary["status"],
+                    "task": task.id,
+                    "harness": job["harness"],
+                }
+                if "reason" in summary:
+                    result["reason"] = summary["reason"]
+                print(json.dumps(result), flush=True)
+                if summary["status"] == "cancelled":
                     return False
         return True
 
-    def run(self, run_id: str, experiment_id: str, job: dict) -> str:
+    def run(self, run_id: str, experiment_id: str, job: dict) -> dict:
         task = self.catalog.tasks[job["task"]]
         model = Model(**job["model_config"])
         redact = redactor(model, job["telemetry"])
@@ -185,7 +232,7 @@ class Runner:
                     raise ValueError(f"{adapter.executable} did not report its version")
                 summary["harness_version"] = version
                 if adapter.name not in {"api", "mock"}:
-                    missing = [tool for tool in task.requirements if not shutil.which(tool)]
+                    missing = self.missing_tools(task.id)
                     if missing:
                         raise ValueError("Missing candidate tools: " + ", ".join(missing))
             with tempfile.TemporaryDirectory(prefix="ai-bench-candidate-") as directory:
@@ -240,7 +287,7 @@ class Runner:
             summary["telemetry"] = telemetry.summary
         atomic_json(path / "summary.json", summary)
         self.db.finish(run_id, summary)
-        return summary["status"]
+        return summary
 
     def generate(
         self,
@@ -313,6 +360,17 @@ class Runner:
             )
             summary["status"] = status
             if status != "completed":
+                if status == "failed":
+                    lines = (storage / "stderr.log").read_text().strip().splitlines()
+                    details = lines[-1][:300] if lines else "See the run's harness logs"
+                    message = (
+                        f"{adapter.name} exited with code {result.exit_code}"
+                        if result.exit_code
+                        else f"{adapter.name} reported a failure"
+                    )
+                    summary["reason"] = f"{message}. {details}"
+                elif status == "timed_out":
+                    summary["reason"] = f"{adapter.name} reached its execution time limit"
                 break
 
     def evaluate_job(self, run_id: str, job: dict, summary: dict, *, trusted: bool = False) -> dict:

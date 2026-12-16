@@ -270,9 +270,13 @@ class Backend:
                 raise IsolationError("Could not confirm Docker candidate cleanup")
 
 
-def host_command(argv: list[str], timeout: int = 5) -> str | None:
+def host_command(
+    argv: list[str], timeout: int = 5, *, env: dict[str, str] | None = None
+) -> str | None:
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+        result = subprocess.run(
+            argv, capture_output=True, text=True, timeout=timeout, check=False, env=env
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout.strip() if result.returncode == 0 else None

@@ -221,6 +221,39 @@ def test_independent_evaluator_needs_isolation_or_trust(tmp_path):
     assert result["scores"]["objective"]["score"] is None
 
 
+def test_preflight_reports_missing_endpoint_and_tool_before_launch(tmp_path, monkeypatch, capsys):
+    from ai_bench.harnesses import Adapter
+
+    monkeypatch.setattr(Adapter, "version", lambda self: "fixture")
+    monkeypatch.setattr(
+        Runner, "missing_tools", lambda self, task: ["pwsh"] if task == "01b" else []
+    )
+    monkeypatch.delenv("STRATA_ANTHROPIC_URL", raising=False)
+    monkeypatch.delenv("STRATA_OPENAI_URL", raising=False)
+    args = ["--root", str(ROOT), "--state", str(tmp_path)]
+    assert (
+        main(
+            [
+                *args,
+                "compare",
+                "--harnesses",
+                "claude-code,pi",
+                "--suite",
+                "utilities",
+                "--repeat",
+                "3",
+                "--trusted-local",
+            ]
+        )
+        == 2
+    )
+    stderr = capsys.readouterr().err
+    assert stderr.count("STRATA_ANTHROPIC_URL") == 1
+    assert stderr.count("STRATA_OPENAI_URL") == 1
+    assert stderr.count("Missing candidate tools: pwsh") == 1
+    assert list((tmp_path / "runs").iterdir()) == []
+
+
 def test_mutated_debugging_reference_fails_private_checks(tmp_path):
     catalog = Catalog(ROOT)
     result = evaluate(
@@ -305,6 +338,7 @@ set -eu
 if [ "$1" = --version ]; then printf 'codex fixture\n'; exit; fi
 test "$*" = 'exec --json --ephemeral --skip-git-repo-check --sandbox workspace-write -'
 test "$CODEX_HOME" = "$HOME/codex"
+test -d "$CODEX_HOME"
 test -z "${OPENAI_API_KEY:-}"
 test -n "$STRATA_API_KEY"
 cat >/dev/null

@@ -242,6 +242,7 @@ def dispatch(args: argparse.Namespace) -> int:
             return 0
     runner = Runner(catalog, args.state or catalog.root / ".ai-bench")
     if args.command in {"run", "compare", "experiment"}:
+        runner.preflight(plan)
         experiment_id = runner.create(definition, plan)
         print(f"Experiment {experiment_id}", flush=True)
         if not runner.resume(experiment_id):

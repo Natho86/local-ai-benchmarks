@@ -14,7 +14,7 @@ ai-bench run --harness mock --task d01
 ai-bench report --format html
 ```
 
-On NixOS, enter `nix develop` from the checkout and run the two `ai-bench` commands. Open `reports/benchmark.html` in a browser. The mock requires no inference, credentials or Docker.
+On NixOS, enter `nix develop` from the checkout and run the two `ai-bench` commands. The shell includes PowerShell for the inventory benchmark. Open `reports/benchmark.html` in a browser. The mock requires no inference, credentials or Docker.
 
 Run commands from the checkout, or pass `--root /path/to/local-ai-benchmarks`. The checkout contains the task catalog and reference tests. The CLI defaults to `.ai-bench/` for SQLite and run artifacts. Use `--state` to select a separate results directory.
 
@@ -60,6 +60,11 @@ ai-bench report --format html
 ```
 
 For the full sample, run `ai-bench experiment run configs/experiments/example.yaml` after building the image. Include PowerShell in your evaluation image to measure the mocked inventory checks. See [execution and isolation](docs/isolation.md) for the trust assumptions of the sample and for isolated generation.
+
+The Strata profiles also accept a key in `strata/api-key` under your user configuration
+directory. Store host-specific endpoint exports in an ignored file such as
+`.ai-bench/strata.env` and source it before a comparison. A comparison checks
+launcher, endpoint configuration and local candidate tool prerequisites before starting runs.
 
 ## Running the local Codex–Strata launcher
 

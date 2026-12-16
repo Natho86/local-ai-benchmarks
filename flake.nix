@@ -16,7 +16,7 @@
           ]);
         in {
           default = pkgs.mkShellNoCC {
-            packages = with pkgs; [ python ruff shellcheck hadolint rsync util-linux git uv ];
+            packages = with pkgs; [ python ruff shellcheck hadolint rsync util-linux git uv powershell ];
             shellHook = ''
               export PYTHONPATH="$PWD/src''${PYTHONPATH:+:$PYTHONPATH}"
               ai-bench() { python -m ai_bench.cli "$@"; }
