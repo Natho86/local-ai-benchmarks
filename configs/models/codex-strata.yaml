@@ -1,0 +1,11 @@
+name: qwen4-35b-a3b-compact
+model_id: qwen4-35b-a3b-compact
+provider: strata
+endpoint:
+  api_key_env: STRATA_API_KEY
+  api_key_config_path: strata/api-key
+metadata:
+  launcher: codex-strata
+  inference_engine: strata
+  launcher_context_window: 131072
+  launcher_reasoning_effort: none

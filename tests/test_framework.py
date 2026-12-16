@@ -284,3 +284,48 @@ def test_manual_review_preserves_objective_results(tmp_path, capsys):
     scores = json.loads(capsys.readouterr().out)
     assert scores["objective"]["score"] is None
     assert scores["manual"]["score"] == 50
+
+
+def test_codex_strata_launcher_uses_isolated_home_and_redacts_file_key(
+    tmp_path, monkeypatch, capsys
+):
+    config_home = tmp_path / "config"
+    (config_home / "strata").mkdir(parents=True)
+    key = "synthetic-strata-key-from-file"
+    (config_home / "strata/api-key").write_text(key + "\n")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.delenv("STRATA_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "unrelated-test-key")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    launcher = bin_dir / "codex-strata"
+    launcher.write_text(
+        """#!/bin/sh
+set -eu
+if [ "$1" = --version ]; then printf 'codex fixture\n'; exit; fi
+test "$*" = 'exec --json --ephemeral --skip-git-repo-check --sandbox workspace-write -'
+test "$CODEX_HOME" = "$HOME/codex"
+test -z "${OPENAI_API_KEY:-}"
+test -n "$STRATA_API_KEY"
+cat >/dev/null
+printf '%s\n' "$STRATA_API_KEY" >&2
+printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"BENCHMARK_READY"}}'
+printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":13,"output_tokens":2}}'
+"""
+    )
+    launcher.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    arguments = ["--root", str(ROOT), "--state", str(tmp_path / "state")]
+    assert main([*arguments, "doctor", "--harness", "codex-strata"]) == 0
+    capsys.readouterr()
+    assert (
+        main([*arguments, "run", "--harness", "codex-strata", "--task", "d01", "--trusted-local"])
+        == 0
+    )
+    record = json.loads(capsys.readouterr().out.splitlines()[-1])
+    directory = tmp_path / "state" / "runs" / record["run_id"]
+    summary = json.loads((directory / "summary.json").read_text())
+    assert summary["model"] == "qwen4-35b-a3b-compact"
+    assert summary["scores"]["objective"]["score"] == 100
+    assert (directory / "logs/stderr.log").read_text() == "[redacted]\n"
+    assert key.encode() not in (tmp_path / "state/results.sqlite3").read_bytes()

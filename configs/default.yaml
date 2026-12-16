@@ -1,4 +1,6 @@
 default_model: qwen4-35b-a3b
+harness_models:
+  codex-strata: qwen4-35b-a3b-compact
 instruction_version: '1'
 instructions: |
   You are participating in an autonomous software development benchmark.

@@ -61,6 +61,20 @@ ai-bench report --format html
 
 For the full sample, run `ai-bench experiment run configs/experiments/example.yaml` after building the image. Include PowerShell in your evaluation image to measure the mocked inventory checks. See [execution and isolation](docs/isolation.md) for the trust assumptions of the sample and for isolated generation.
 
+## Running the local Codex–Strata launcher
+
+Use the `codex-strata` harness for the launcher on this machine. The launcher supplies the
+Strata endpoint, model ID, context window and reasoning effort. The benchmark uses a
+temporary Codex home and resolves the key from `STRATA_API_KEY` or from `strata/api-key`
+under your user configuration directory. Keep the model profile in
+`configs/models/codex-strata.yaml` aligned with any launcher changes.
+
+```sh
+ai-bench doctor --harness codex-strata
+ai-bench run --harness codex-strata --task 01a --trusted-local --dry-run
+ai-bench run --harness codex-strata --task 01a --trusted-local --evaluation-image ai-bench-evaluator
+```
+
 ## Validation
 
 ```sh

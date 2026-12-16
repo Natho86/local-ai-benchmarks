@@ -8,3 +8,4 @@
 - Verified the mock lifecycle, timeout and cancellation handling, both supported Python versions, the pinned Nix shell, and Docker evaluator isolation.
 - Ran ServiceWatch in desktop and mobile Playwright viewports and verified the trusted ParcelCounter deployment, backup and restoration on a disposable Docker network.
 - Dry-ran the Claude Code and Pi comparison against the Strata profile. Live inference remains pending.
+- Added the host's `codex-strata` launcher as a separate harness with its compact model profile, isolated Codex home and existing Strata credential lookup. Verified doctor and the dry-run plan.

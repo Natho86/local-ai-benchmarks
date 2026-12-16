@@ -86,12 +86,33 @@ class Model:
     parameters: dict[str, Any] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    def credential(self, *, required: bool = True) -> str:
+        variable = self.endpoint.get("api_key_env")
+        if variable is not None and not ENV.fullmatch(variable):
+            raise ValueError("Endpoint settings must reference environment variable names")
+        key = os.environ.get(variable or "", "")
+        config_path = self.endpoint.get("api_key_config_path")
+        if not key and config_path:
+            config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+            relative_path = Path(config_path)
+            if relative_path.is_absolute() or ".." in relative_path.parts:
+                raise ValueError(
+                    "API key config paths must be relative to the user config directory"
+                )
+            path = config_home / relative_path
+            try:
+                key = path.read_text(encoding="utf-8").rstrip("\n")
+            except FileNotFoundError:
+                pass
+        if required and not key and (variable or config_path):
+            source = " or ".join(item for item in (variable, config_path) if item)
+            raise ValueError(f"Configure {source} before running {self.name}")
+        return key
+
     def connection(self, protocol: str) -> tuple[str, str]:
         url_var = self.endpoint.get(f"{protocol}_url_env", self.endpoint.get("base_url_env"))
-        key_var = self.endpoint.get("api_key_env")
-        for variable in (url_var, key_var):
-            if variable is not None and not ENV.fullmatch(variable):
-                raise ValueError("Endpoint settings must reference environment variable names")
+        if url_var is not None and not ENV.fullmatch(url_var):
+            raise ValueError("Endpoint settings must reference environment variable names")
         url = os.environ.get(url_var or "", "").rstrip("/")
         parts = urlsplit(url)
         if (
@@ -105,10 +126,7 @@ class Model:
         ):
             raise ValueError(f"Set {url_var or 'an endpoint variable'} to an explicit HTTP(S) URL")
         _ = parts.port
-        key = os.environ.get(key_var or "", "")
-        if key_var and not key:
-            raise ValueError(f"Set {key_var} before running {self.name}")
-        return url, key
+        return url, self.credential()
 
 
 class Catalog:
@@ -137,6 +155,11 @@ class Catalog:
             identifier(name)
             if not tasks or len(tasks) != len(set(tasks)) or set(tasks) - self.tasks.keys():
                 raise ValueError(f"Invalid task list in suite {name}")
+
+    def default_model(self, harness: str) -> str:
+        if harness == "mock":
+            return "mock"
+        return self.defaults.get("harness_models", {}).get(harness, self.defaults["default_model"])
 
     def plan(self, experiment: dict[str, Any], harnesses: set[str]) -> list[dict[str, Any]]:
         reject_inline_secrets(experiment)
@@ -177,11 +200,18 @@ class Catalog:
                 raise ValueError(
                     "Direct API requires a text diagnostic, single workflow and local client"
                 )
-            for name in models or ["mock" if harness == "mock" else self.defaults["default_model"]]:
+            for name in models or [self.default_model(harness)]:
                 if name not in self.models:
                     raise ValueError(f"Unknown model {name}")
                 if name == "mock" and harness != "mock":
                     raise ValueError("The mock model requires the mock harness")
+                launcher = self.models[name].metadata.get("launcher")
+                if (launcher and launcher != harness) or (
+                    harness == "codex-strata" and launcher != harness
+                ):
+                    raise ValueError(f"Model {name} is incompatible with harness {harness}")
+                if harness == "codex-strata" and backend != "local":
+                    raise ValueError("The codex-strata launcher requires the local backend")
                 seconds = duration(execution.get("timeout", task.timeout)) * multiplier
                 if not math.isfinite(seconds):
                     raise ValueError("Effective timeout must be finite")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import signal
 import sys
@@ -15,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import Catalog, document, duration, identifier
+from .config import Catalog, Model, document, duration, identifier
 from .evaluation import evaluate, write_results
 from .events import Redactor
 from .execution import Interrupted
@@ -218,8 +217,8 @@ def dispatch(args: argparse.Namespace) -> int:
             message = None
             if adapter.protocol and (args.harness or args.model):
                 try:
-                    catalog.models[args.model or catalog.defaults["default_model"]].connection(
-                        adapter.protocol
+                    adapter.validate_model(
+                        catalog.models[args.model or catalog.default_model(adapter.name)]
                     )
                 except ValueError as exc:
                     message = str(exc)
@@ -350,8 +349,7 @@ def manual_scores(summary: dict, scores: dict) -> list[CheckResult]:
     }
     if not scores or scores.keys() - manual.keys():
         raise ValueError("Provide scores for declared manual IDs")
-    model = summary["requested_model"]
-    scrub = Redactor([os.environ.get(model.get("endpoint", {}).get("api_key_env", ""), "")])
+    scrub = redactor(Model(**summary["requested_model"]), {})
     checks = []
     for name, response in scores.items():
         if not isinstance(response, dict):

@@ -42,6 +42,7 @@ allowing unavailable parameters to stay visible.
 | Claude Code | `claude -p --output-format stream-json` | Anthropic Messages |
 | Pi | `pi --mode json` with a per-run `models.json` | Chat Completions |
 | Codex | `codex exec --json` with an explicit model provider | Responses |
+| Codex on Strata | `codex-strata exec --json` using the host launcher’s model and provider settings | Responses |
 | OpenCode | `opencode run --format json` with custom provider settings | Chat Completions |
 | oh-my-pi | `omp --mode json` with a per-run `models.yml` | Chat Completions |
 | Direct API | Standard-library HTTP client | Chat Completions |

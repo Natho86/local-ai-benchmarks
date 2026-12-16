@@ -66,11 +66,8 @@ def atomic_json(path: Path, value: dict) -> None:
 def redactor(model: Model, telemetry: dict) -> Redactor:
     return Redactor(
         [
-            os.environ.get(name, "")
-            for name in (
-                model.endpoint.get("api_key_env", ""),
-                telemetry.get("remote", {}).get("token_env", ""),
-            )
+            model.credential(required=False),
+            os.environ.get(telemetry.get("remote", {}).get("token_env", ""), ""),
         ]
     )
 
@@ -104,12 +101,8 @@ class Runner:
             job["task_fingerprint"] = fingerprints[task.id]
             model = self.catalog.models[job["model"]]
             job["model_config"] = asdict(model)
-            variables = (
-                model.endpoint.get("api_key_env", ""),
-                job["telemetry"].get("remote", {}).get("token_env", ""),
-            )
-            secrets.update(os.environ.get(name, "") for name in variables)
-            scrub = Redactor([os.environ.get(name, "") for name in variables])
+            scrub = redactor(model, job["telemetry"])
+            secrets.update(scrub.values)
             for key in ("conditions", "instructions"):
                 job[key] = scrub.data(job[key])
             job["model_config"]["metadata"] = scrub.data(job["model_config"]["metadata"])

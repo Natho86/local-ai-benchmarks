@@ -30,6 +30,7 @@ and execution measurements feed HTML, JSON, CSV and Markdown reports.
 | Claude Code | Headless stream JSON and explicit Anthropic gateway | Installed CLI 2.1.332 flags and version, fixture-tested launch configuration |
 | Pi | JSON mode and per-run OpenAI-compatible model declarations | Upstream interface and fixture-tested launch configuration |
 | Codex | JSON events with a custom Responses provider | Installed CLI 0.172.0 flags and version |
+| Codex on Strata | Host `codex-strata` launcher with an isolated Codex home | Installed launcher and credential validated by doctor, fixture-tested execution and credential redaction |
 | OpenCode | JSON run mode with an explicit compatible provider | Upstream interface |
 | oh-my-pi | JSON mode and per-run provider configuration | Upstream interface |
 | Direct API | Text diagnostics through OpenAI-compatible Chat Completions | Synthetic streaming response, usage extraction, redirect and origin policy |
@@ -58,7 +59,7 @@ remain unverified. [Strata engine and server reference](https://github.com/Niko1
 
 ## Validation
 
-- All 25 framework tests passed under Python 3.12 in the pinned Nix shell and Python 3.14 in a virtual environment. Ruff lint and format checks passed.
+- All 26 framework tests passed under Python 3.12 in the pinned Nix shell and Python 3.14 in a virtual environment. Ruff lint and format checks passed.
 - The 23 reference tasks produced 72 passing checks and zero failures. Six checks were unsupported in this environment. They were native Windows validation, PSScriptAnalyzer and four manual rubric items. Linux PowerShell fixture checks passed.
 - The ServiceWatch Playwright probe passed at desktop and mobile widths. The probe routes requests through Flask’s in-process test client.
 - A real network-disabled Docker container passed the evaluator isolation smoke test. The documented evaluator image passed all eight Bash reference checks. The trusted ParcelCounter project passed network-isolated Compose startup, health, PostgreSQL persistence, backup and restoration.

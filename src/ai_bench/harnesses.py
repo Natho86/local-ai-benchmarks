@@ -25,6 +25,10 @@ class Adapter:
     def version(self) -> str | None:
         return host_command([self.executable, "--version"]) if self.executable else "built-in"
 
+    def validate_model(self, model: Model) -> None:
+        if self.protocol:
+            model.connection(self.protocol)
+
     def prepare(
         self,
         model: Model,
@@ -134,7 +138,6 @@ class Adapter:
             (folder / filename).write_text(json.dumps({"providers": {"bench-local": provider}}))
             return Invocation(cli, env, prompt)
         if self.name == "codex":
-            env["CODEX_HOME"] = f"{home}/codex"
             settings = [
                 'model_provider="bench-local"',
                 'model_providers.bench-local.name="Benchmark"',
@@ -143,20 +146,10 @@ class Adapter:
             ]
             if key:
                 settings.append('model_providers.bench-local.env_key="BENCH_INFERENCE_KEY"')
-            argv = [
-                "codex",
-                "exec",
-                "--json",
-                "--ephemeral",
-                "--skip-git-repo-check",
-                "--sandbox",
-                "workspace-write",
-                "--model",
-                model.model_id,
-            ]
+            argv = ["--model", model.model_id]
             for setting in settings:
                 argv.extend(["-c", setting])
-            return Invocation([*argv, "-"], env, prompt)
+            return codex_invocation(self.executable or "codex", home, env, argv, prompt)
         if self.name == "opencode":
             env["OPENCODE_CONFIG_CONTENT"] = json.dumps(
                 {
@@ -198,6 +191,62 @@ class Adapter:
         raise ValueError(f"No launch implementation for {self.name}")
 
 
+def codex_invocation(
+    executable: str,
+    home: str,
+    env: dict[str, str],
+    options: list[str],
+    prompt: str,
+) -> Invocation:
+    return Invocation(
+        [
+            executable,
+            "exec",
+            "--json",
+            "--ephemeral",
+            "--skip-git-repo-check",
+            "--sandbox",
+            "workspace-write",
+            *options,
+            "-",
+        ],
+        {**env, "CODEX_HOME": f"{home}/codex"},
+        prompt,
+    )
+
+
+class CodexStrataAdapter(Adapter):
+    def validate_model(self, model: Model) -> None:
+        self.strata_key(model)
+
+    def strata_key(self, model: Model) -> str:
+        if model.provider != "strata" or model.metadata.get("launcher") != self.name:
+            raise ValueError("Select the model profile for codex-strata")
+        key = model.credential()
+        if not key:
+            raise ValueError("Configure a Strata API key for codex-strata")
+        return key
+
+    def prepare(
+        self,
+        model: Model,
+        backend: Backend,
+        staging: Path,
+        prompt: str,
+        execution: dict,
+    ) -> Invocation:
+        if backend.kind != "local":
+            raise ValueError("The codex-strata launcher requires the local backend")
+        if execution.get("strict_local"):
+            raise ValueError("Strict local-only enforcement is available for the direct API client")
+        executable = shutil.which(self.executable or "codex-strata")
+        if not executable:
+            raise ValueError("Install codex-strata on PATH")
+        home = backend.home(staging)
+        env = {**clean_env(home), "STRATA_API_KEY": self.strata_key(model)}
+        return codex_invocation(executable, home, env, [], prompt)
+
+
 def enforce_origin(url: str, permitted: list[str]) -> None:
     parts = urlsplit(url)
     host = parts.hostname or ""
@@ -219,6 +268,7 @@ ADAPTERS = {
         "pi", "pi", "openai", frozenset({"context_window", "max_output_tokens", "temperature"})
     ),
     "codex": Adapter("codex", "codex", "responses"),
+    "codex-strata": CodexStrataAdapter("codex-strata", "codex-strata", "responses"),
     "opencode": Adapter("opencode", "opencode", "openai"),
     "oh-my-pi": Adapter(
         "oh-my-pi", "omp", "openai", frozenset({"context_window", "max_output_tokens"})
