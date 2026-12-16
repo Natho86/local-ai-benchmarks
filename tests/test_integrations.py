@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 
@@ -167,10 +168,13 @@ def test_process_stream_capture_and_partial_timeout(tmp_path):
 def test_client_and_strata_telemetry(tmp_path, monkeypatch):
     monkeypatch.setattr("ai_bench.telemetry.host_command", lambda *a, **kw: "0, 45, 1024, 56, 25")
     telemetry = Telemetry(tmp_path, {"sample_interval_seconds": 1})
+    telemetry.track(os.getpid())
     telemetry.sample()
     assert telemetry.summary["peak_gpu_util_percent"] == 45
     assert (tmp_path / "system.csv").is_file()
     assert (tmp_path / "gpu.csv").is_file()
+    assert (tmp_path / "candidate.csv").is_file()
+    assert telemetry.summary["candidate_peak_sum_rss_bytes"] > 0
     sample = strata_sample(
         {
             "gpu_util": 65,

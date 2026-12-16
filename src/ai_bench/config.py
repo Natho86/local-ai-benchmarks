@@ -16,6 +16,19 @@ import yaml
 
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 ENV = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+SECRET_KEYS = {"apikey", "authorization", "password", "secret", "token", "accesstoken"}
+
+
+def reject_inline_secrets(value: Any) -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            normalized = re.sub("[^a-z]", "", str(key).lower())
+            if normalized in SECRET_KEYS and item is not None:
+                raise ValueError(f"Use environment references for credential field {key}")
+            reject_inline_secrets(item)
+    elif isinstance(value, list):
+        for item in value:
+            reject_inline_secrets(item)
 
 
 def identifier(value: str) -> str:
@@ -112,7 +125,9 @@ class Catalog:
             self.tasks[task.id] = task
         self.models: dict[str, Model] = {}
         for path in sorted(self.root.glob("configs/models/*.yaml")):
-            model = Model(**document(path))
+            settings = document(path)
+            reject_inline_secrets(settings)
+            model = Model(**settings)
             identifier(model.name)
             if not model.model_id or model.name in self.models:
                 raise ValueError(f"Invalid or duplicate model {model.name}")
@@ -124,6 +139,7 @@ class Catalog:
                 raise ValueError(f"Invalid task list in suite {name}")
 
     def plan(self, experiment: dict[str, Any], harnesses: set[str]) -> list[dict[str, Any]]:
+        reject_inline_secrets(experiment)
         suite, tasks = experiment.get("suite"), experiment.get("tasks")
         if bool(suite) == bool(tasks):
             raise ValueError("Select exactly one suite or task list")

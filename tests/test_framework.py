@@ -103,6 +103,10 @@ def test_mock_modes(tmp_path, mode, status, metric):
     assert (path / "evaluation" / "junit.xml").exists()
     if status == "completed":
         assert row["scores"]["objective"]["score"] == 100
+        assert row["combined_observed_metrics"]["output_tokens"] == {
+            "observed_sum": 3,
+            "agents_reporting": 1,
+        }
     if metric:
         assert row["agents"][0]["metrics"][metric] >= 1
     if mode == "invalid-tokens":
@@ -266,3 +270,17 @@ def test_finding_scores_do_not_double_count(tmp_path):
     assert evidence["true_positives"] == 2
     assert evidence["false_positives"] == evidence["false_negatives"] == 1
     assert evidence["f1"] == pytest.approx(2 / 3)
+
+
+def test_manual_review_preserves_objective_results(tmp_path, capsys):
+    args = ["--root", str(ROOT), "--state", str(tmp_path / "state")]
+    assert main([*args, "run", "--task", "04", "--harness", "mock"]) == 0
+    record = json.loads(capsys.readouterr().out.splitlines()[-1])
+    rubric = tmp_path / "human.yaml"
+    rubric.write_text("explanations:\n  fraction: 0.5\n  reason: Partial diagnosis\n")
+    assert main([*args, "review", "--run-id", record["run_id"], "--scores", str(rubric)]) == 0
+    assert json.loads(capsys.readouterr().out)["score"] == 50
+    assert main([*args, "evaluate", "--run-id", record["run_id"]]) == 0
+    scores = json.loads(capsys.readouterr().out)
+    assert scores["objective"]["score"] is None
+    assert scores["manual"]["score"] == 50

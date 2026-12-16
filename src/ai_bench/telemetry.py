@@ -47,6 +47,42 @@ class Telemetry:
         self.summary: dict = {"scope": "benchmark client"}
         self.gpu: dict[str, tuple[float, float]] = {}
         self.nvidia = True
+        self.candidate: psutil.Process | None = None
+
+    def track(self, pid: int) -> None:
+        try:
+            self.candidate = psutil.Process(pid)
+        except psutil.Error:
+            self.candidate = None
+
+    def sample_candidate(self, timestamp: float) -> None:
+        process = self.candidate
+        if process is None or not process.is_running():
+            return
+        total_rss = 0
+        total_cpu = 0.0
+        observed = 0
+        for child in (process, *process.children(recursive=True)):
+            try:
+                total_rss += child.memory_info().rss
+                cpu = child.cpu_times()
+                total_cpu += cpu.user + cpu.system
+                observed += 1
+            except psutil.Error:
+                continue
+        if observed:
+            self.row(
+                "candidate.csv",
+                {
+                    "elapsed_seconds": timestamp,
+                    "visible_processes": observed,
+                    "sum_rss_bytes": total_rss,
+                    "visible_cpu_seconds": total_cpu,
+                },
+            )
+            self.summary["candidate_peak_sum_rss_bytes"] = max(
+                self.summary.get("candidate_peak_sum_rss_bytes", 0), total_rss
+            )
 
     def __enter__(self):
         if self.settings.get("enabled", True):
@@ -91,6 +127,7 @@ class Telemetry:
             },
         )
         self.summary["peak_ram_used_bytes"] = max(self.summary.get("peak_ram_used_bytes", 0), ram)
+        self.sample_candidate(timestamp)
         if self.nvidia:
             gpu = host_command(
                 [

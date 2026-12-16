@@ -94,6 +94,7 @@ class Runner:
 
     def create(self, definition: dict, plan: list[dict]) -> str:
         fingerprints: dict[str, str] = {}
+        secrets = set()
         for job in plan:
             task = self.catalog.tasks[job["task"]]
             if task.id not in fingerprints:
@@ -101,8 +102,19 @@ class Runner:
                     self.private(task.id)
                 )
             job["task_fingerprint"] = fingerprints[task.id]
-            job["model_config"] = asdict(self.catalog.models[job["model"]])
-        return self.db.experiment(definition, plan)
+            model = self.catalog.models[job["model"]]
+            job["model_config"] = asdict(model)
+            variables = (
+                model.endpoint.get("api_key_env", ""),
+                job["telemetry"].get("remote", {}).get("token_env", ""),
+            )
+            secrets.update(os.environ.get(name, "") for name in variables)
+            scrub = Redactor([os.environ.get(name, "") for name in variables])
+            for key in ("conditions", "instructions"):
+                job[key] = scrub.data(job[key])
+            job["model_config"]["metadata"] = scrub.data(job["model_config"]["metadata"])
+        scrub = Redactor(list(secrets))
+        return self.db.experiment(scrub.data(definition), plan)
 
     def resume(self, experiment_id: str) -> bool:
         identifier(experiment_id)
@@ -142,7 +154,7 @@ class Runner:
         if adapter.name != "api":
             prompt += "\n\n" + job["instructions"]
         (path / "prompt.md").write_text(redact(prompt))
-        (path / "config.yaml").write_text(yaml.safe_dump(redact.data(job), sort_keys=False))
+        (path / "config.yaml").write_text(yaml.safe_dump(job, sort_keys=False))
         summary: dict[str, Any] = {
             "id": run_id,
             "experiment_id": experiment_id,
@@ -167,7 +179,7 @@ class Runner:
             ),
             "unsupported_capabilities": ["session_resumption"],
         }
-        atomic_json(path / "metadata.json", redact.data(summary))
+        atomic_json(path / "metadata.json", summary)
         started = time.monotonic()
         telemetry: Telemetry | None = None
         try:
@@ -208,11 +220,12 @@ class Runner:
                             path,
                             redact,
                             summary,
+                            telemetry,
                         )
                     except (Interrupted, KeyboardInterrupt):
                         summary["status"] = "cancelled"
                 # Only reach snapshotting if the candidate backend confirmed cleanup.
-                summary["omitted_artifacts"] = snapshot(work, candidate, redact.bytes)
+                summary["omitted_artifacts"] = redact.data(snapshot(work, candidate, redact.bytes))
                 (path / "changes.diff").write_text(redact(changes(before, candidate)))
                 shutil.rmtree(before)
             if summary["status"] != "cancelled":
@@ -229,9 +242,9 @@ class Runner:
         summary["finished"] = now()
         summary["seconds"] = time.monotonic() - started
         summary["candidate_seconds"] = sum(agent["seconds"] for agent in summary["agents"])
+        summary["combined_observed_metrics"] = aggregate_metrics(summary["agents"])
         if telemetry:
             summary["telemetry"] = telemetry.summary
-        summary = redact.data(summary)
         atomic_json(path / "summary.json", summary)
         self.db.finish(run_id, summary)
         return summary["status"]
@@ -248,6 +261,7 @@ class Runner:
         path: Path,
         redact: Redactor,
         summary: dict,
+        telemetry: Telemetry,
     ) -> None:
         phases = PHASES[job["execution"].get("workflow", "single")]
         summary["workflow"] = job["execution"].get("workflow", "single")
@@ -281,6 +295,7 @@ class Runner:
                         time_left / (len(phases) - index),
                         events.stdout,
                         events.stderr,
+                        telemetry.track if backend.kind == "local" else None,
                     )
             finally:
                 events.finish()
@@ -399,3 +414,21 @@ def initialize_git(catalog: Path, work: Path, staging: Path) -> dict:
         "workspace_git_head": head,
         "catalog_git_head": host_command(["git", "-C", str(catalog), "rev-parse", "HEAD"]),
     }
+
+
+def aggregate_metrics(agents: list[dict]) -> dict:
+    totals = {}
+    for name in (
+        "prompt_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "tool_calls",
+        "failed_tool_calls",
+        "retries",
+        "context_compactions",
+        "api_requests",
+    ):
+        values = [agent["metrics"][name] for agent in agents if name in agent["metrics"]]
+        if values:
+            totals[name] = {"observed_sum": sum(values), "agents_reporting": len(values)}
+    return totals

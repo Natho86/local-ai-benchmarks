@@ -10,6 +10,8 @@ services:
     build: .
     env_file: .env
     command: ["python", "-m", "servicewatch.worker"]
+    depends_on:
+      web: {condition: service_healthy}
     volumes:
       - storage:/data
 volumes:

@@ -36,6 +36,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.engine import URL
+from werkzeug.exceptions import BadRequest
 from werkzeug.security import check_password_hash
 
 schema = MetaData()
@@ -268,10 +269,10 @@ def monitor_once(app: Flask, fetch=fetch_http) -> None:
             .all()
         )
         for row in due:
-            validate_url(row["url"], app.config["ALLOWED_ORIGINS"])
             try:
+                validate_url(row["url"], app.config["ALLOWED_ORIGINS"])
                 status, elapsed = fetch(row["url"], app.config["REQUEST_TIMEOUT"])
-            except OSError:
+            except (BadRequest, OSError):
                 status, elapsed = 0, None
             db.execute(
                 insert(observations).values(

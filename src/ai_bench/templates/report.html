@@ -51,7 +51,7 @@ summary { cursor: pointer; }
 <summary><strong>{{ row.task_name|default(row.id) }}</strong> · {{ row.harness|default("—") }} · {{ row.status }} · {{ number(row.candidate_seconds|default(none)) }} s</summary>
 <p>Run {{ row.id }} · Experiment {{ row.experiment_id }}{% if row.reason %} · {{ row.reason }}{% endif %}</p>
 <p>
-{% for name, label in [('summary.json','Summary'),('logs/stdout.log','Output'),('logs/stderr.log','Errors'),('logs/events.jsonl','Events'),('changes.diff','Diff'),('evaluation/results.json','Evaluation'),('telemetry/system.csv','System samples'),('telemetry/gpu.csv','GPU samples'),('telemetry/inference.jsonl','Inference samples')] %}
+{% for name, label in [('summary.json','Summary'),('candidate/REPORT.md','Candidate report'),('logs/stdout.log','Output'),('logs/stderr.log','Errors'),('logs/events.jsonl','Events'),('changes.diff','Diff'),('evaluation/results.json','Evaluation'),('telemetry/system.csv','System samples'),('telemetry/candidate.csv','Candidate process samples'),('telemetry/gpu.csv','GPU samples'),('telemetry/inference.jsonl','Inference samples')] %}
 {% set href = artifact(row.id, name) %}{% if href %}<a href="{{ href }}">{{ label }}</a> · {% endif %}
 {% endfor %}
 </p>
@@ -72,7 +72,7 @@ summary { cursor: pointer; }
 {% if capture %}<img loading="lazy" src="{{ capture }}" alt="{{ row.task_name }} dashboard at {{ size }} viewport">{% endif %}
 {% endfor %}
 </div>
-<details><summary>Configuration and metrics</summary><pre>{{ {'model': row.requested_model|default(none), 'harness_version': row.harness_version|default(none), 'agents': row.agents|default([]), 'telemetry': row.telemetry|default(none), 'hardware': row.hardware|default(none), 'unsupported_parameters': row.unsupported_parameters|default([])}|tojson(indent=2) }}</pre></details>
+<details><summary>Configuration and metrics</summary><pre>{{ {'model': row.requested_model|default(none), 'harness_version': row.harness_version|default(none), 'agents': row.agents|default([]), 'combined_observed_metrics': row.combined_observed_metrics|default({}), 'telemetry': row.telemetry|default(none), 'hardware': row.hardware|default(none), 'unsupported_parameters': row.unsupported_parameters|default([])}|tojson(indent=2) }}</pre></details>
 </details>
 {% endfor %}
 <script type="application/json" id="plot-data">{{ {'points': points, 'series': series}|tojson }}</script>

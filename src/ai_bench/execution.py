@@ -85,6 +85,7 @@ def run_process(
     timeout: float,
     stdout: Callable[[str], None],
     stderr: Callable[[str], None],
+    on_start: Callable[[int], None] | None = None,
 ) -> ProcessResult:
     start = time.monotonic()
     with (
@@ -113,6 +114,8 @@ def run_process(
         status = "completed"
         drain_until = None
         try:
+            if on_start is not None:
+                on_start(process.pid)
             while selector.get_map() or process.poll() is None:
                 now = time.monotonic()
                 if process.poll() is not None and drain_until is None:

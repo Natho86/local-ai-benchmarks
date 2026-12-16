@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import signal
 import sys
 import tempfile
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import yaml
@@ -71,6 +72,11 @@ def parser() -> argparse.ArgumentParser:
     evaluation = commands.add_parser("evaluate", help="Recheck a preserved candidate snapshot")
     evaluation.add_argument("--run-id", required=True)
     evaluation.add_argument("--trusted-local", action="store_true")
+    manual = commands.add_parser(
+        "review", help="Import human scores for the declared manual rubric"
+    )
+    manual.add_argument("--run-id", required=True)
+    manual.add_argument("--scores", required=True, type=Path)
     judging = commands.add_parser("judge", help="Opt into independent model-assisted review")
     judging.add_argument("--run-id", required=True)
     judging.add_argument("--model", required=True)
@@ -155,7 +161,7 @@ def reference_validation(catalog: Catalog, tasks: list[str], require_measured: b
                 {"backend": "local"},
                 {"trusted_local": True},
                 Redactor([]),
-                Path(target),
+                Path(target) / "evaluation",
             )
         checks = result["checks"]
         for check in checks:
@@ -259,14 +265,14 @@ def dispatch(args: argparse.Namespace) -> int:
         summary = runner.db.result(run_id)
         path = runner.runs / run_id
         job = document(path / "config.yaml")
-        previous_judging = [
+        subjective = [
             CheckResult(**check)
             for check in summary.get("checks", [])
-            if check["source"] == "judge"
+            if check["source"] in {"manual", "judge"} and check["status"] != "unsupported"
         ]
         summary.update(runner.evaluate_job(run_id, job, summary, trusted=args.trusted_local))
-        if previous_judging:
-            update_judging(summary, previous_judging, catalog.tasks[job["task"]].weights, path)
+        if subjective:
+            replace_checks(summary, subjective, catalog.tasks[job["task"]].weights, path)
         atomic_json(path / "summary.json", summary)
         runner.db.finish(run_id, summary)
         output(summary["scores"])
@@ -292,12 +298,25 @@ def dispatch(args: argparse.Namespace) -> int:
             args.allow_origin,
             args.allow_external,
         )
-        update_judging(summary, rubric, task.weights, path)
+        replace_checks(summary, rubric, task.weights, path)
         summary["judge_model"] = model.name
         summary["judge_files"] = args.file
         atomic_json(path / "summary.json", summary)
         runner.db.finish(run_id, summary)
         output(summary["scores"]["judge"])
+        return 0
+    if args.command == "review":
+        run_id = identifier(args.run_id)
+        summary = runner.db.result(run_id)
+        if "scores" not in summary or "task" not in summary:
+            raise ValueError("Manual review requires an independently evaluated run")
+        scores = document(args.scores)
+        checks = manual_scores(summary, scores)
+        path = runner.runs / run_id
+        replace_checks(summary, checks, catalog.tasks[summary["task"]].weights, path)
+        atomic_json(path / "summary.json", summary)
+        runner.db.finish(run_id, summary)
+        output(summary["scores"]["manual"])
         return 0
     if args.command == "prune":
         deadline = time.time() - duration(args.older_than)
@@ -323,9 +342,42 @@ def dispatch(args: argparse.Namespace) -> int:
     return 0
 
 
-def update_judging(summary: dict, rubric: list[CheckResult], weights: dict, path: Path) -> None:
-    checks = [CheckResult(**check) for check in summary["checks"] if check["source"] != "judge"]
-    all_checks = [*checks, *rubric]
+def manual_scores(summary: dict, scores: dict) -> list[CheckResult]:
+    manual = {
+        check["id"]: CheckResult(**check)
+        for check in summary["checks"]
+        if check["source"] == "manual"
+    }
+    if not scores or scores.keys() - manual.keys():
+        raise ValueError("Provide scores for declared manual IDs")
+    model = summary["requested_model"]
+    scrub = Redactor([os.environ.get(model.get("endpoint", {}).get("api_key_env", ""), "")])
+    checks = []
+    for name, response in scores.items():
+        if not isinstance(response, dict):
+            raise ValueError(f"Expected fraction and reason for {name}")
+        fraction, reason = response.get("fraction"), response.get("reason")
+        if (
+            type(fraction) not in (int, float)
+            or not 0 <= fraction <= 1
+            or not isinstance(reason, str)
+        ):
+            raise ValueError(f"Invalid manual score for {name}")
+        checks.append(
+            replace(
+                manual[name],
+                fraction=fraction,
+                reason=scrub(reason),
+                status={0: "fail", 1: "pass"}.get(fraction, "partial"),
+            )
+        )
+    return checks
+
+
+def replace_checks(summary: dict, rubric: list[CheckResult], weights: dict, path: Path) -> None:
+    checks = {check["id"]: CheckResult(**check) for check in summary["checks"]}
+    checks.update((check.id, check) for check in rubric)
+    all_checks = list(checks.values())
     summary["checks"] = [asdict(check) for check in all_checks]
     summary["scores"] = score(all_checks, weights)
     write_results({key: summary[key] for key in ("checks", "scores")}, path / "evaluation")

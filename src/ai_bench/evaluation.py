@@ -195,7 +195,12 @@ def run_check(
             env.update(
                 {
                     name: os.environ[name]
-                    for name in ("PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+                    for name in (
+                        "PLAYWRIGHT_BROWSERS_PATH",
+                        "PLAYWRIGHT_CHROMIUM_EXECUTABLE",
+                        "PLAYWRIGHT_NODEJS_PATH",
+                        "LD_LIBRARY_PATH",
+                    )
                     if name in os.environ
                 }
             )

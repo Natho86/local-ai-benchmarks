@@ -1,0 +1,31 @@
+name: Validate
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  framework:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e '.[dev,browser]'
+      - run: sudo apt-get update && sudo apt-get install -y rsync shellcheck
+      - run: python -m playwright install --with-deps chromium
+      - run: ruff check . && ruff format --check .
+      - run: python -m pytest -q
+      - run: ai-bench validate-references
+      - run: ai-bench run --harness mock --task d01 && ai-bench report --format html
+      - if: matrix.python == '3.12'
+        run: bash scripts/validate-deployment.sh
+  windows-inventory:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./scripts/validate-windows.ps1
+        shell: pwsh

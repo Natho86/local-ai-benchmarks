@@ -208,3 +208,11 @@ class Events:
             self.count("retries")
         elif kind == "auto_compaction_end":
             self.count("context_compactions")
+        elif kind == "agent_end" and not event.get("willRetry"):
+            messages = [
+                item for item in event.get("messages", []) if item.get("role") == "assistant"
+            ]
+            if messages and messages[-1].get("stopReason") in {"error", "aborted"}:
+                self.error_seen = True
+        elif kind == "agent_settled" and event.get("aborted"):
+            self.error_seen = True
