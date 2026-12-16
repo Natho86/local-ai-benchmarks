@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+runs/
+reports/
+*.sqlite3*
+
+.ai-bench/

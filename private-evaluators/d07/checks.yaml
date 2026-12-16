@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "recovered",
+      "description": "Recovered output written",
+      "files": [
+        {
+          "path": "result.txt",
+          "equals": "available"
+        }
+      ]
+    }
+  ]
+}

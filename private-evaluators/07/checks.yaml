@@ -1,0 +1,154 @@
+{
+  "checks": [
+    {
+      "id": "health",
+      "description": "App exposes a health endpoint",
+      "files": [
+        {
+          "path": "app.py",
+          "contains": [
+            "/health"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "containers",
+      "description": "Container definitions include essential deployment settings",
+      "files": [
+        {
+          "path": "Dockerfile",
+          "contains": [
+            "FROM",
+            " AS ",
+            "USER",
+            "HEALTHCHECK"
+          ]
+        },
+        {
+          "path": "compose.yaml",
+          "contains": [
+            "postgres",
+            "redis",
+            "volumes:",
+            "healthcheck:",
+            "secrets:",
+            "service_healthy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compose",
+      "description": "Compose CLI validates the deployment definition",
+      "source": "static",
+      "requires": [
+        "docker"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "config",
+            "--quiet"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nix",
+      "description": "Nix service definition parses",
+      "source": "static",
+      "requires": [
+        "nix-instantiate"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "nix-instantiate",
+            "--parse",
+            "deployment.nix"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hardening",
+      "description": "NixOS module includes optional service and restrictions",
+      "category": "security",
+      "files": [
+        {
+          "path": "deployment.nix",
+          "contains": [
+            "mkEnableOption",
+            "EnvironmentFile",
+            "NoNewPrivileges",
+            "ProtectSystem",
+            "PrivateTmp"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripts",
+      "description": "Backup and restore scripts parse and use PostgreSQL tools",
+      "steps": [
+        {
+          "argv": [
+            "bash",
+            "-n",
+            "backup.sh"
+          ]
+        },
+        {
+          "argv": [
+            "bash",
+            "-n",
+            "restore.sh"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": "backup.sh",
+          "contains": [
+            "pg_dump"
+          ]
+        },
+        {
+          "path": "restore.sh",
+          "contains": [
+            "pg_restore"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dockerfile-lint",
+      "description": "Hadolint analysis",
+      "source": "static",
+      "requires": [
+        "hadolint"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "hadolint",
+            "--ignore",
+            "DL3008",
+            "--ignore",
+            "DL3013",
+            "Dockerfile"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "description": "Deployment health and recovery review",
+      "source": "manual",
+      "category": "requirements"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "01c",
+  "name": "Nmap XML report converter",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Easy–moderate",
+  "capabilities": [
+    "python",
+    "parsing",
+    "cli"
+  ],
+  "timeout": "15m",
+  "requirements": [
+    "python3"
+  ],
+  "direct": false
+}

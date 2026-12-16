@@ -1,0 +1,18 @@
+{
+  "id": "02",
+  "name": "AssetTrack",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Moderate",
+  "capabilities": [
+    "python",
+    "sqlite",
+    "architecture",
+    "tests"
+  ],
+  "timeout": "35m",
+  "requirements": [
+    "python3"
+  ],
+  "direct": false
+}

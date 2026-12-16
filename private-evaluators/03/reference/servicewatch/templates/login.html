@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>ServiceWatch sign in</title>
+<body><main><h1>ServiceWatch</h1>
+<form method="post"><label>Administrator password <input type="password" name="password" required></label>
+<input type="hidden" name="csrf" value="{{ csrf }}"><button>Sign in</button></form>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+</main></body></html>

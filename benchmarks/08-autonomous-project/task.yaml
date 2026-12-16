@@ -1,0 +1,18 @@
+{
+  "id": "08",
+  "name": "FileFlow",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Complex",
+  "capabilities": [
+    "autonomy",
+    "architecture",
+    "frontend",
+    "queue"
+  ],
+  "timeout": "2h",
+  "requirements": [
+    "python3"
+  ],
+  "direct": false
+}

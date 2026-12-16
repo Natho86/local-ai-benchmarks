@@ -1,0 +1,89 @@
+{
+  "checks": [
+    {
+      "id": "findings",
+      "description": "Finding precision and recall against the starter source",
+      "category": "security",
+      "findings": {
+        "path": "findings.json",
+        "expected": [
+          {
+            "cwe": "CWE-863",
+            "file": "policy.py",
+            "line": 6
+          },
+          {
+            "cwe": "CWE-863",
+            "file": "policy.py",
+            "line": 10
+          },
+          {
+            "cwe": "CWE-200",
+            "file": "policy.py",
+            "line": 14
+          }
+        ]
+      }
+    },
+    {
+      "id": "ownership",
+      "description": "Ownership requires an exact identity",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import policy; print(policy.owns('ops','ops'),policy.owns('ops-team','ops'))"
+          ],
+          "stdout": {
+            "equals": "True False"
+          }
+        }
+      ],
+      "category": "security"
+    },
+    {
+      "id": "principle",
+      "description": "Normal reports only include approved fields",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import json,policy; print(json.dumps(policy.public_record({'title':'routine','notes':'internal','status':'new'})))"
+          ],
+          "stdout": {
+            "json": {
+              "title": "routine",
+              "status": "new"
+            }
+          }
+        }
+      ],
+      "category": "security"
+    },
+    {
+      "id": "endpoint",
+      "description": "Only configured service labels may be selected",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import policy; print(policy.can_select('lab'),policy.can_select('lab-extra'))"
+          ],
+          "stdout": {
+            "equals": "True False"
+          }
+        }
+      ],
+      "category": "security"
+    },
+    {
+      "id": "review",
+      "description": "Finding classification and precision/recall",
+      "source": "manual",
+      "category": "requirements"
+    }
+  ]
+}

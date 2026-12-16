@@ -1,0 +1,17 @@
+{
+  "id": "05",
+  "name": "Persistent job retry",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Advanced",
+  "capabilities": [
+    "python",
+    "feature-development",
+    "persistence"
+  ],
+  "timeout": "60m",
+  "requirements": [
+    "python3"
+  ],
+  "direct": false
+}

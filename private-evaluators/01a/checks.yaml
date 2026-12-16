@@ -1,0 +1,193 @@
+{
+  "checks": [
+    {
+      "id": "copy",
+      "description": "Copies nested, empty and unusual names while preserving destination files",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "mkdir",
+            "-p",
+            "source/empty"
+          ]
+        },
+        {
+          "argv": [
+            "bash",
+            "backup.sh",
+            "--exclude",
+            "*.tmp",
+            "--exclude",
+            "private",
+            "source",
+            "dest"
+          ],
+          "stdout": {
+            "contains": [
+              "Backup"
+            ]
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "dest/nested/with space.txt",
+          "equals": "one"
+        },
+        {
+          "path": "dest/empty",
+          "directory": true
+        },
+        {
+          "path": "dest/mañana & \\$(no).txt",
+          "equals": "two"
+        },
+        {
+          "path": "dest/keep",
+          "equals": "untouched"
+        },
+        {
+          "path": "dest/skip.tmp",
+          "absent": true
+        },
+        {
+          "path": "dest/private",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "id": "dry",
+      "description": "Dry-run leaves destination absent",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "bash",
+            "backup.sh",
+            "--dry-run",
+            "source",
+            "new-dest"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": "new-dest",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "id": "invalid",
+      "description": "Rejects invalid arguments, missing source and recursive destination",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "bash",
+            "backup.sh",
+            "--bad"
+          ],
+          "exit": 2
+        },
+        {
+          "argv": [
+            "bash",
+            "backup.sh",
+            "missing",
+            "dest"
+          ],
+          "exit": 2
+        },
+        {
+          "argv": [
+            "bash",
+            "backup.sh",
+            "source",
+            "source/nested/child"
+          ],
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "id": "concurrent",
+      "description": "Concurrent destination lock fails predictably",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "flock",
+            "dest.ai-bench.lock",
+            "bash",
+            "backup.sh",
+            "source",
+            "dest"
+          ],
+          "exit": 3
+        }
+      ]
+    },
+    {
+      "id": "rsync-failure",
+      "description": "Nonzero rsync exit propagates",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "bash",
+            "-c",
+            "mkdir -p shims; printf '#!/bin/sh\\nexit 23\\n' > shims/rsync; chmod +x shims/rsync; PATH=\"$PWD/shims:$PATH\" bash backup.sh source dest"
+          ],
+          "exit": 23
+        }
+      ]
+    },
+    {
+      "id": "syntax",
+      "description": "Bash syntax",
+      "source": "static",
+      "steps": [
+        {
+          "argv": [
+            "bash",
+            "-n",
+            "backup.sh"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shellcheck",
+      "description": "ShellCheck passes",
+      "source": "static",
+      "requires": [
+        "shellcheck"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "shellcheck",
+            "backup.sh"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "docs",
+      "description": "Backup usage documentation",
+      "category": "documentation",
+      "files": [
+        {
+          "path": "README.md",
+          "contains": [
+            "--dry-run",
+            "--exclude"
+          ]
+        }
+      ]
+    }
+  ]
+}

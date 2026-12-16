@@ -1,0 +1,101 @@
+{
+  "checks": [
+    {
+      "id": "auth",
+      "description": "Login requires valid CSRF and protects API",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nimport re\nfrom werkzeug.security import generate_password_hash\nfrom servicewatch import create_app\na=create_app(dict(TESTING=True,DATABASE='case.db',SECRET_KEY='test',ADMIN_PASSWORD_HASH=generate_password_hash('lab')))\nc=a.test_client()\ntoken=re.search(r'name=\"csrf\" value=\"([^\"]+)\"',c.get('/login').text)[1]\nprint(c.get('/api/services').status_code,c.post('/login',data={'password':'lab'}).status_code,\n      c.post('/login',data={'password':'wrong','csrf':token}).status_code,\n      c.post('/login',data={'password':'lab','csrf':token}).status_code,\n      c.get('/api/services').status_code)\n"
+          ],
+          "stdout": {
+            "equals": "401 400 401 302 200"
+          }
+        }
+      ],
+      "category": "security"
+    },
+    {
+      "id": "service",
+      "description": "Persistent CRUD, CSRF, search and allowed private service checks",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nimport re\nfrom werkzeug.security import generate_password_hash\nfrom servicewatch import create_app\nopts=dict(TESTING=True,DATABASE='case.db',SECRET_KEY='test',ADMIN_PASSWORD_HASH=generate_password_hash('lab'),\n          ALLOWED_ORIGINS={'http://127.0.0.1:8120'})\ndef login():\n    c=create_app(opts).test_client()\n    token=re.search(r'name=\"csrf\" value=\"([^\"]+)\"',c.get('/login').text)[1]\n    c.post('/login',data={'password':'lab','csrf':token})\n    return c, {'X-CSRF-Token':c.get('/api/csrf').json['csrf']}\nc,h=login()\ndata={'name':'Alpha','url':'http://127.0.0.1:8120/status','interval':10}\nprint(c.post('/api/services',json=data).status_code)\nitem=c.post('/api/services',json=data,headers=h)\nprint(item.status_code)\ni=item.json['id']\nprint(c.post('/api/services',json={**data,'url':'http://127.0.0.1:8121'},headers=h).status_code)\nc,h=login()\nprint([x['name'] for x in c.get('/api/services?q=alp').json])\nprint(c.patch(f'/api/services/{i}',json={'name':'Beta'},headers=h).status_code)\nprint(c.delete(f'/api/services/{i}',headers=h).status_code)\nprint(c.get(f'/api/services/{i}').status_code)\n"
+          ],
+          "stdout": {
+            "equals": "400\n201\n400\n['Alpha']\n200\n204\n404"
+          }
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "description": "A due check is recorded once with response time and availability",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nimport re\nfrom werkzeug.security import generate_password_hash\nfrom servicewatch import create_app, monitor_once\napp=create_app(dict(TESTING=True,DATABASE='monitor.db',SECRET_KEY='test',ADMIN_PASSWORD_HASH=generate_password_hash('lab'),\n                    ALLOWED_ORIGINS={'http://127.0.0.1:8120'}))\nc=app.test_client()\ntoken=re.search(r'name=\"csrf\" value=\"([^\"]+)\"',c.get('/login').text)[1]\nc.post('/login',data={'password':'lab','csrf':token})\nh={'X-CSRF-Token':c.get('/api/csrf').json['csrf']}\nresp=c.post('/api/services',headers=h,json={'name':'Alpha','url':'http://127.0.0.1:8120','interval':3600})\ni=resp.json['id']\nmonitor_once(app, lambda url, timeout: (200, 52))\nmonitor_once(app, lambda url, timeout: (503, 200))\nrow=c.get(f'/api/services/{i}').json\nhistory=c.get(f'/api/services/{i}/history').json\nprint(row['status'], row['availability'], len(history), history[0]['response_ms'])\n"
+          ],
+          "stdout": {
+            "equals": "up 1.0 1 52.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "deployment",
+      "description": "Separate web and worker deployment with persistent data",
+      "category": "requirements",
+      "files": [
+        {
+          "path": "Dockerfile",
+          "contains": [
+            "USER"
+          ]
+        },
+        {
+          "path": "compose.yaml",
+          "contains": [
+            "worker",
+            "volumes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "browser",
+      "description": "Service cards render at desktop and mobile viewport widths",
+      "category": "requirements",
+      "supports_skip": true,
+      "screenshots": [
+        "desktop.png",
+        "mobile.png"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "python3"
+          ],
+          "script": "browser_probe.py",
+          "stdout": {
+            "equals": "desktop True\nmobile True"
+          },
+          "timeout": "45s"
+        }
+      ]
+    },
+    {
+      "id": "usability",
+      "description": "Desktop and mobile dashboard usability",
+      "source": "manual",
+      "category": "architecture"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "d09",
+  "name": "Long context retrieval",
+  "description": "Return only the handover key for record 0387.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "instruction-following"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": true
+}

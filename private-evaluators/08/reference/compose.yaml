@@ -1,0 +1,13 @@
+services:
+  web:
+    build: .
+    environment:
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["data:/data"]
+  worker:
+    build: .
+    command: ["python", "-m", "fileflow.worker", "--db", "/data/queue.db", "--storage", "/data/files"]
+    volumes: ["data:/data"]
+volumes:
+  data:

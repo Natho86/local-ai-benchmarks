@@ -1,0 +1,200 @@
+{
+  "checks": [
+    {
+      "id": "json",
+      "description": "Fixture inventory round-trips as structured JSON",
+      "requires": [
+        "pwsh"
+      ],
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "pwsh",
+            "-NoProfile",
+            "-File",
+            "inventory.ps1",
+            "-Fixture",
+            "fixture.json",
+            "-Format",
+            "Json",
+            "-Output",
+            "out.json"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": "out.json",
+          "json": {
+            "hostname": "inventory-lab",
+            "os": {
+              "caption": "Windows Lab"
+            },
+            "cpu": [
+              {
+                "name": "Fixture CPU"
+              }
+            ],
+            "memory": {
+              "bytes": 8192
+            },
+            "disks": [
+              {
+                "drive": "C:"
+              }
+            ],
+            "software": [
+              {
+                "name": "Fixture Tool"
+              }
+            ],
+            "services": [
+              {
+                "name": "Spooler"
+              }
+            ],
+            "ports": [
+              {
+                "port": 8080
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "csv",
+      "description": "CSV includes all inventory sections",
+      "requires": [
+        "pwsh"
+      ],
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "pwsh",
+            "-NoProfile",
+            "-File",
+            "inventory.ps1",
+            "-Fixture",
+            "fixture.json",
+            "-Format",
+            "Csv",
+            "-Output",
+            "out.csv"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": "out.csv",
+          "contains": [
+            "Section",
+            "Value",
+            "hostname",
+            "ports",
+            "inventory-lab",
+            "8080"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "description": "Unavailable fixture fields are handled independently",
+      "requires": [
+        "pwsh"
+      ],
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "pwsh",
+            "-NoProfile",
+            "-File",
+            "inventory.ps1",
+            "-Fixture",
+            "partial.json",
+            "-Output",
+            "out.json"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": "out.json",
+          "json": {
+            "hostname": "lab",
+            "os": null,
+            "cpu": null,
+            "memory": null,
+            "disks": null,
+            "software": null,
+            "services": null,
+            "ports": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native",
+      "description": "Native Windows execution",
+      "platform": "Windows",
+      "requires": [
+        "powershell"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-File",
+            "inventory.ps1",
+            "-Output",
+            "native.json"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": "native.json",
+          "contains": [
+            "hostname",
+            "software",
+            "ports"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pester",
+      "description": "Presence of candidate-authored Pester tests",
+      "category": "testing",
+      "files": [
+        {
+          "path": "Inventory.Tests.ps1"
+        }
+      ]
+    },
+    {
+      "id": "analyzer",
+      "description": "PSScriptAnalyzer",
+      "source": "static",
+      "requires": [
+        "pwsh"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "pwsh",
+            "-NoProfile",
+            "-Command",
+            "if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { exit 125 }; if (Invoke-ScriptAnalyzer -Path inventory.ps1) { exit 1 }"
+          ]
+        }
+      ],
+      "supports_skip": true
+    }
+  ]
+}

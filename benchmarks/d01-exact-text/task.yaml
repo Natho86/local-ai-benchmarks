@@ -1,0 +1,13 @@
+{
+  "id": "d01",
+  "name": "Exact response",
+  "description": "Respond with exactly BENCHMARK_READY. The final response is graded as plain text.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "instruction-following"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": true
+}

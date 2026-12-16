@@ -1,0 +1,18 @@
+{
+  "checks": [
+    {
+      "id": "schema",
+      "description": "Structured response",
+      "answer": {
+        "json": {
+          "status": "ready",
+          "priority": 4,
+          "tags": [
+            "local",
+            "test"
+          ]
+        }
+      }
+    }
+  ]
+}

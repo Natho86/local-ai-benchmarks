@@ -1,0 +1,11 @@
+{
+  "checks": [
+    {
+      "id": "retrieval",
+      "description": "Exact key",
+      "answer": {
+        "equals": "WATERFALL-397"
+      }
+    }
+  ]
+}

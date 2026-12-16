@@ -1,0 +1,40 @@
+services:
+  web:
+    build: .
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    ports:
+      - "127.0.0.1:8000:8000"
+    secrets: [postgres_password]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    security_opt: ["no-new-privileges:true"]
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: parcels
+      POSTGRES_USER: parcels
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "parcels", "-d", "parcels"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["cache:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+volumes:
+  database:
+  cache:

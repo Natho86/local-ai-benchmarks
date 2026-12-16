@@ -1,0 +1,13 @@
+{
+  "id": "d06",
+  "name": "Command interpretation",
+  "description": "Run python3 measure.py. Write the printed integer to count.txt.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "tools"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": false
+}

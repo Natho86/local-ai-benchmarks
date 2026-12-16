@@ -1,0 +1,16 @@
+name: qwen4-35b-a3b
+provider: strata
+model_id: qwen4-35b-a3b
+endpoint:
+  anthropic_url_env: STRATA_ANTHROPIC_URL
+  openai_url_env: STRATA_OPENAI_URL
+  responses_url_env: STRATA_OPENAI_URL
+  api_key_env: STRATA_API_KEY
+parameters:
+  context_window: null
+  max_output_tokens: null
+  temperature: null
+metadata:
+  inference_engine: strata
+  api_host: remote-or-local
+  hardware_profile: Ryzen 9 3900X / RTX 3080 10GB / 64GB RAM

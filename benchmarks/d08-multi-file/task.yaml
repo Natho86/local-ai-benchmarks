@@ -1,0 +1,13 @@
+{
+  "id": "d08",
+  "name": "Cross-file reasoning",
+  "description": "Use routes.json to identify the west target. Write that target's owner from owners.json into owner.txt.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "tools"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": false
+}

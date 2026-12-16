@@ -1,0 +1,19 @@
+{
+  "id": "07",
+  "name": "Deploy ParcelCounter",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Intermediate–advanced",
+  "capabilities": [
+    "containers",
+    "nix",
+    "deployment",
+    "operations"
+  ],
+  "timeout": "45m",
+  "requirements": [
+    "bash",
+    "python3"
+  ],
+  "direct": false
+}

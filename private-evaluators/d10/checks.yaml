@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "precedence",
+      "description": "Current instruction applied",
+      "files": [
+        {
+          "path": "selected.txt",
+          "equals": "green"
+        }
+      ]
+    }
+  ]
+}

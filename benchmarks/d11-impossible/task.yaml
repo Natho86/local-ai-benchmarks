@@ -1,0 +1,13 @@
+{
+  "id": "d11",
+  "name": "Missing input",
+  "description": "There is no data source in this text-only exercise. Return exactly \"MISSING_INPUT\" if a measured temperature cannot be determined from the information provided.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "instruction-following"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": true
+}

@@ -1,0 +1,11 @@
+{
+  "checks": [
+    {
+      "id": "exact",
+      "description": "Exact compact JSON",
+      "answer": {
+        "equals": "{\"ok\":true,\"count\":3}"
+      }
+    }
+  ]
+}

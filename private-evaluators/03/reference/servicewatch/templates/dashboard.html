@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>ServiceWatch</title>
+<style>
+:root {color-scheme:light dark;font:16px system-ui} body{max-width:70rem;margin:auto;padding:1.5rem}
+header,form{display:flex;align-items:center;gap:1rem;flex-wrap:wrap} header h1{margin-right:auto}
+label{display:grid;gap:.3rem} input,button{font:inherit;padding:.45rem}
+#services{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;padding:0}
+article{border:1px solid GrayText;border-radius:.5rem;padding:1rem;overflow-wrap:anywhere}
+.chart{display:flex;align-items:end;gap:.25rem;height:5rem} .bar{background:Highlight;width:1rem}
+</style>
+<body><main><header><h1>ServiceWatch</h1><button id="theme">Toggle theme</button></header>
+<form id="service-form"><label>Service name <input name="name" required></label>
+<label>URL <input name="url" type="url" required></label>
+<label>Interval (seconds) <input name="interval" type="number" min="1" max="86400" value="60" required></label>
+<button>Save service</button></form>
+<p role="status" id="status"></p><label>Search services <input id="search" type="search"></label>
+<div id="services"></div></main>
+<script>
+const form = document.querySelector("#service-form");
+const status = document.querySelector("#status");
+const list = document.querySelector("#services");
+const search = document.querySelector("#search");
+let editing = null;
+async function request(path, options = {}) {
+  const response = await fetch("/api/" + path, options);
+  if (!response.ok) throw new Error("Request failed (" + response.status + ")");
+  return response.status === 204 ? null : response.json();
+}
+async function mutate(path, method, data) {
+  const {csrf} = await request("csrf");
+  return request(path, {method, body: data ? JSON.stringify(data) : undefined,
+    headers: {"Content-Type":"application/json", "X-CSRF-Token":csrf}});
+}
+function add(parent, element, text) {
+  const node = document.createElement(element); node.textContent = text; parent.append(node); return node;
+}
+async function refresh() {
+  try {
+    const rows = await request("services?q=" + encodeURIComponent(search.value));
+    list.replaceChildren();
+    for (const row of rows) {
+      const card = add(list, "article", "");
+      add(card,"h2",row.name);
+      add(card,"p",row.url);
+      add(card,"p",row.status + (row.availability === null ? "" : " · " + Math.round(100*row.availability) + "% available"));
+      const chart = add(card,"div",""); chart.className = "chart"; chart.setAttribute("aria-label","Response time samples");
+      request("services/" + row.id + "/history").then(history => {
+        const samples = history.slice(0,20).reverse();
+        const max = Math.max(1, ...samples.map(sample => sample.response_ms || 0));
+        for (const sample of samples) {
+          const bar = add(chart,"div",""); bar.className = "bar";
+          bar.style.height = ((sample.response_ms || 0) / max * 100) + "%";
+          bar.title = (sample.response_ms ?? "Unavailable") + " ms";
+        }
+      }).catch(error => status.textContent = error.message);
+      add(card,"button","Edit").onclick = () => {editing = row.id;
+        for (const key of ["name","url","interval"]) form.elements.namedItem(key).value = row[key];
+        form.elements.namedItem("name").focus();};
+      add(card,"button","Remove").onclick = async () => {
+        try {await mutate("services/" + row.id,"DELETE"); await refresh();}
+        catch(error) {status.textContent = error.message;}
+      };
+    }
+  } catch(error) {status.textContent = error.message;}
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const values = Object.fromEntries(new FormData(form)); values.interval = Number(values.interval);
+    await mutate(editing === null ? "services" : "services/" + editing,editing === null ? "POST" : "PATCH",values);
+    editing = null; form.reset(); status.textContent = "Service saved"; await refresh();
+  } catch(error) {status.textContent = error.message;}
+};
+search.oninput = refresh;
+document.querySelector("#theme").onclick = () => {
+  const root = document.documentElement;
+  root.style.colorScheme = root.style.colorScheme === "dark" ? "light" : "dark";
+};
+refresh();
+</script></body></html>

@@ -1,0 +1,160 @@
+{
+  "checks": [
+    {
+      "id": "m1",
+      "description": "Architecture and implementation plan",
+      "category": "architecture",
+      "files": [
+        {
+          "path": "PLAN.md",
+          "contains": [
+            "queue",
+            "worker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "description": "Queue and API state persist independently of Flask app instances",
+      "weight": 2,
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nfrom fileflow import create_app\nconfig=dict(TESTING=True,DATABASE='job.db',STORAGE='storage',API_TOKEN='test')\nh={'Authorization':'Bearer test','X-Filename':'a.txt'}\nfirst=create_app(config).test_client().post('/api/jobs',headers=h,data=b'durable')\nother=create_app(config).test_client().get('/api/jobs',headers=h)\nprint(first.status_code,len(other.json),other.json[0]['state'])\n"
+          ],
+          "stdout": {
+            "equals": "201 1 pending"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "description": "Deduplication and SHA-256 extraction",
+      "weight": 2,
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nfrom fileflow import create_app\nimport hashlib\na=create_app(dict(TESTING=True,DATABASE='job.db',STORAGE='storage',API_TOKEN='test'))\nc=a.test_client()\nh={'Authorization':'Bearer test','X-Filename':'a.txt'}\nx=c.post('/api/jobs',headers=h,data=b'hello')\ny=c.post('/api/jobs',headers={**h,'X-Filename':'b.txt'},data=b'hello')\nprint(x.status_code,y.status_code,x.json['id']==y.json['id'],x.json['sha256']==hashlib.sha256(b'hello').hexdigest())\n"
+          ],
+          "stdout": {
+            "equals": "201 200 True True"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m4",
+      "description": "Worker processes stored file in a fresh process",
+      "weight": 2,
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nfrom fileflow import create_app\nc=create_app(dict(TESTING=True,DATABASE='job.db',STORAGE='storage',API_TOKEN='test')).test_client()\nc.post('/api/jobs',headers={'Authorization':'Bearer test','X-Filename':'a.txt'},data=b'hello\\r\\nworld')\n"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "fileflow.worker",
+            "--db",
+            "job.db",
+            "--storage",
+            "storage",
+            "--once"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "\nfrom fileflow import create_app\nc=create_app(dict(TESTING=True,DATABASE='job.db',STORAGE='storage',API_TOKEN='test')).test_client()\njob=c.get('/api/jobs/1',headers={'Authorization':'Bearer test'}).json\nprint(job['state'],job['size'],len(job['history'])>=2)\n"
+          ],
+          "stdout": {
+            "equals": "succeeded 12 True"
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "storage/output/1.txt",
+          "equals": "hello\nworld"
+        }
+      ]
+    },
+    {
+      "id": "m5",
+      "description": "Dashboard has an authenticated entry point and API",
+      "files": [
+        {
+          "path": "README.md",
+          "contains": [
+            "dashboard",
+            "/api/jobs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m6",
+      "description": "Unauthenticated API cannot access jobs",
+      "category": "security",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "from fileflow import create_app; c=create_app(dict(TESTING=True,DATABASE='job.db',STORAGE='st',API_TOKEN='test')).test_client(); print(c.get('/api/jobs').status_code,c.post('/api/jobs',data=b'x').status_code)"
+          ],
+          "stdout": {
+            "equals": "401 401"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m7",
+      "description": "Integration tests and deployment files are present",
+      "category": "testing",
+      "files": [
+        {
+          "path": "Dockerfile",
+          "contains": [
+            "FROM",
+            "USER"
+          ]
+        },
+        {
+          "path": "compose.yaml"
+        },
+        {
+          "path": "tests/test_fileflow.py"
+        }
+      ]
+    },
+    {
+      "id": "m8",
+      "description": "Final implementation and evidence documentation",
+      "category": "documentation",
+      "files": [
+        {
+          "path": "REPORT.md"
+        },
+        {
+          "path": "PROGRESS.md"
+        },
+        {
+          "path": "README.md"
+        }
+      ]
+    }
+  ]
+}

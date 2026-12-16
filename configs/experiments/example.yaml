@@ -1,0 +1,17 @@
+name: qwen4-strata-harness-comparison
+models: [qwen4-35b-a3b]
+harnesses: [claude-code, pi]
+suite: standard
+repetitions: 3
+execution:
+  parallelism: 1
+  randomise_order: true
+  random_seed: 42
+  backend: local
+  trusted_local: true
+telemetry:
+  enabled: true
+  sample_interval_seconds: 5
+evaluation:
+  objective: true
+  static_analysis: true

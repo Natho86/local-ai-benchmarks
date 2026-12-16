@@ -1,0 +1,17 @@
+{
+  "id": "04",
+  "name": "Repair DispatchLedger",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Intermediate",
+  "capabilities": [
+    "debugging",
+    "python",
+    "concurrency"
+  ],
+  "timeout": "45m",
+  "requirements": [
+    "python3"
+  ],
+  "direct": false
+}

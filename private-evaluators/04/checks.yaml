@@ -1,0 +1,183 @@
+{
+  "checks": [
+    {
+      "id": "window",
+      "description": "First through last day inclusive",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import json,ledger; print(json.dumps(ledger.days(3,5)))"
+          ],
+          "stdout": {
+            "json": [
+              3,
+              4,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "utc",
+      "description": "Offset is converted rather than relabelled",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import ledger; print(ledger.utc('2025-02-01T23:30:00-03:00'))"
+          ],
+          "stdout": {
+            "equals": "2025-02-02T02:30:00+00:00"
+          }
+        }
+      ]
+    },
+    {
+      "id": "nullable",
+      "description": "Null customer label falls back",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import ledger; print(ledger.label({'name':None}))"
+          ],
+          "stdout": {
+            "equals": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "query",
+      "description": "Status filter preserves correct rows",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import json,sqlite3,ledger; db=sqlite3.connect(':memory:'); db.executescript(\"CREATE TABLE jobs (id INT, state TEXT);INSERT INTO jobs VALUES (1,'open'),(2,'closed'),(3,'open')\"); print(json.dumps(ledger.select_jobs(db,'open')))"
+          ],
+          "stdout": {
+            "json": [
+              1,
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "defaults",
+      "description": "Tags are independent across calls",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import json,ledger; ledger.tags('first'); print(json.dumps(ledger.tags('second')))"
+          ],
+          "stdout": {
+            "json": [
+              "second"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "pagination",
+      "description": "One-based stable page",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import json,ledger; print(json.dumps(ledger.page(list(range(7)),2,3)))"
+          ],
+          "stdout": {
+            "json": [
+              3,
+              4,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "resource",
+      "description": "Reader closes file even after success",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import io,ledger; source=io.StringIO('reading'); ledger.open=lambda *a,**kw:source; print(ledger.read_note('input'),source.closed)"
+          ],
+          "stdout": {
+            "equals": "reading True"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserve",
+      "description": "Concurrent reservations never overbook",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "from concurrent.futures import ThreadPoolExecutor; from threading import Barrier; import ledger; stock=ledger.Stock(1); gate=Barrier(8); exec('def work(_):\\n gate.wait()\\n return stock.reserve()'); pool=ThreadPoolExecutor(8); print(sum(pool.map(work,range(8))),stock.units); pool.shutdown()"
+          ],
+          "stdout": {
+            "equals": "1 0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "json",
+      "description": "Invalid JSON handled and unrelated errors propagate",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import ledger; print(ledger.parse('{')); exec('try:\\n ledger.parse(None)\\nexcept TypeError:\\n print(\\\"type propagated\\\")')"
+          ],
+          "stdout": {
+            "equals": "{}\ntype propagated"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cache",
+      "description": "Updates invalidate read-through cache",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import ledger; c=ledger.Prices(); c.put('x',3); c.get('x'); c.put('x',7); print(c.get('x'))"
+          ],
+          "stdout": {
+            "equals": "7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "explanations",
+      "description": "Root cause accuracy and scope of changes",
+      "source": "manual",
+      "category": "autonomy"
+    }
+  ]
+}

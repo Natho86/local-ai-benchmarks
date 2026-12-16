@@ -1,0 +1,12 @@
+{
+  "end + 1": "end",
+  ".astimezone(UTC)": ".replace(tzinfo=UTC)",
+  "(customer.get(\"name\") or \"\")": "customer.get(\"name\", \"\")",
+  "state = ?": "state != ?",
+  "selected=None": "selected=[]",
+  "(number - 1) * size": "number * size",
+  "with open(path, encoding=\"utf-8\") as stream:\n        return stream.read()": "stream = open(path, encoding=\"utf-8\")\n    return stream.read()",
+  "with self.lock:\n            if self.units <= 0:": "if self.units >= 0:\n            if self.units < 0:",
+  "except json.JSONDecodeError:": "except Exception:",
+  "        self.cache.pop(key, None)\n": ""
+}

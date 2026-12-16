@@ -1,0 +1,13 @@
+{
+  "id": "d04",
+  "name": "Read and write",
+  "description": "Read seed.txt and write its exact contents to result.txt.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "tools"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": false
+}

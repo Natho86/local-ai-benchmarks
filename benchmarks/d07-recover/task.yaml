@@ -1,0 +1,13 @@
+{
+  "id": "d07",
+  "name": "Recover from a failed command",
+  "description": "Run python3 collect.py without arguments first. Follow the diagnostic to produce result.txt.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "tools"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": false
+}

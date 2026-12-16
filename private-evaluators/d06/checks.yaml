@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "number",
+      "description": "Recorded sum",
+      "files": [
+        {
+          "path": "count.txt",
+          "equals": "27"
+        }
+      ]
+    }
+  ]
+}

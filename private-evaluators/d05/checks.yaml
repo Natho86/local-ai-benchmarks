@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "edit",
+      "description": "Only first line changes",
+      "files": [
+        {
+          "path": "palette.txt",
+          "equals": "green\nblue\nred\n# end"
+        }
+      ]
+    }
+  ]
+}

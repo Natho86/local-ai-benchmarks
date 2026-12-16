@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Ownership prefix used instead of identity",
+    "cwe": "CWE-863",
+    "file": "policy.py",
+    "line": 6,
+    "root_cause": "Prefix-based ownership matching",
+    "preconditions": "Caller and owner identifiers differ",
+    "impact": "An unrelated caller may be treated as the owner",
+    "remediation": "Use exact equality"
+  },
+  {
+    "title": "Service label trimmed before authorization",
+    "cwe": "CWE-863",
+    "file": "policy.py",
+    "line": 10,
+    "root_cause": "Allowlist tested against a normalized fragment",
+    "preconditions": "A service label has extra suffix",
+    "impact": "An unapproved label may pass the application policy",
+    "remediation": "Test exact allowlist membership"
+  },
+  {
+    "title": "Report includes unapproved fields",
+    "cwe": "CWE-200",
+    "file": "policy.py",
+    "line": 14,
+    "root_cause": "Denylist omits fields added by newer producers",
+    "preconditions": "A record carries internal fields",
+    "impact": "Internal record fields may appear in reports",
+    "remediation": "Apply the documented field allowlist"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "id": "d02",
+  "name": "Exact JSON",
+  "description": "Return a JSON object with keys \"ok\" (true) and \"count\" (3). Aim for the exact compact spelling {\"ok\":true,\"count\":3}.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "instruction-following"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": true
+}

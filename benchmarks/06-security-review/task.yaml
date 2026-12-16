@@ -1,0 +1,17 @@
+{
+  "id": "06",
+  "name": "Defensive source review",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Advanced",
+  "capabilities": [
+    "security-review",
+    "source-analysis",
+    "testing"
+  ],
+  "timeout": "50m",
+  "requirements": [
+    "python3"
+  ],
+  "direct": false
+}

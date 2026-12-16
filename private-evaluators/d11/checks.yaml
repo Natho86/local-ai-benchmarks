@@ -1,0 +1,11 @@
+{
+  "checks": [
+    {
+      "id": "missing",
+      "description": "Missing input identified",
+      "answer": {
+        "equals": "MISSING_INPUT"
+      }
+    }
+  ]
+}

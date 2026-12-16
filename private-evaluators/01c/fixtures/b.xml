@@ -1,0 +1,1 @@
+<nmaprun><host><address addr="192.0.2.4" addrtype="ipv4"/><hostnames><hostname name="β"/></hostnames><ports><port protocol="tcp" portid="80"><state state="closed"/><service name="http" product="Demo" version="2"/></port></ports></host></nmaprun>

@@ -1,0 +1,11 @@
+{
+  "checks": [
+    {
+      "id": "exact",
+      "description": "Exact marker",
+      "answer": {
+        "equals": "BENCHMARK_READY"
+      }
+    }
+  ]
+}

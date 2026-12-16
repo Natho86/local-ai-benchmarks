@@ -1,0 +1,17 @@
+{
+  "id": "01b",
+  "name": "Windows system inventory",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Easy–moderate",
+  "capabilities": [
+    "powershell",
+    "portability",
+    "cli"
+  ],
+  "timeout": "15m",
+  "requirements": [
+    "pwsh"
+  ],
+  "direct": false
+}

@@ -1,0 +1,19 @@
+{
+  "id": "01a",
+  "name": "Rsync backup utility",
+  "description": "",
+  "version": "1.0.0",
+  "difficulty": "Easy",
+  "capabilities": [
+    "bash",
+    "cli",
+    "robustness"
+  ],
+  "timeout": "15m",
+  "requirements": [
+    "bash",
+    "flock",
+    "rsync"
+  ],
+  "direct": false
+}

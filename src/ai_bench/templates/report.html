@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local AI benchmark report</title>
+<style>
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { max-width: 78rem; padding: 2rem 1rem; margin: auto; }
+h1 { font-size: clamp(2rem,5vw,3.2rem); letter-spacing: -.04em; }
+h2 { margin-top: 2rem; }
+section { overflow: auto; }
+canvas { max-width: 100%; height: auto; color: CanvasText; }
+.captures { display: flex; gap: 1rem; flex-wrap: wrap; }
+.captures img { max-width: min(100%, 34rem); height: auto; border: 1px solid GrayText; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+th, td { border-bottom: 1px solid GrayText; padding: .65rem; vertical-align: top; }
+td:first-child, th:first-child { padding-left: 0; }
+meter { display: block; width: 6rem; }
+details { margin: .5rem 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+summary { cursor: pointer; }
+:focus-visible { outline: 2px solid Highlight; }
+</style>
+<h1>Local AI benchmark report</h1>
+<p>{{ rows|length }} recorded attempts. Coverage is the measured share of the configured scoring weight. Compare scores against matching task versions and acceptance checks.</p>
+<section aria-label="Comparison">
+<h2>Repeated runs</h2>
+<table>
+<thead><tr><th>Task</th><th>Model / harness</th><th>Attempts</th><th>Completed</th><th>Coverage</th><th>Mean</th><th>Median</th><th>Range</th><th>SD</th></tr></thead>
+<tbody>
+{% for group in aggregates %}
+<tr><td>{{ group.task }} v{{ group.version }}</td><td>{{ group.model }} / {{ group.harness }}</td><td>{{ group.runs }}</td>
+<td>{{ "%.0f"|format(group.completion_rate * 100) }}%</td><td>{{ "%.0f"|format(group.coverage * 100) }}%</td>
+<td>{{ number(group.mean) }}{% if group.mean is not none %}<meter aria-label="Mean score" min="0" max="100" value="{{ group.mean }}"></meter>{% endif %}</td>
+<td>{{ number(group.median) }}</td><td>{{ number(group.min) }}–{{ number(group.max) }}</td><td>{{ number(group.stdev) }}</td></tr>
+{% else %}<tr><td colspan="9">No completed measurements.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+{% if points %}
+<h2>Quality and execution time</h2>
+<canvas id="scatter" width="760" height="280" role="img" aria-label="Objective scores versus candidate wall-clock seconds"></canvas>
+<p id="point-key"></p>
+{% endif %}
+{% if series %}
+<h2>Client resource samples</h2>
+<div id="series"></div>
+{% endif %}
+<h2>Run details</h2>
+{% for row in rows|reverse %}
+<details>
+<summary><strong>{{ row.task_name|default(row.id) }}</strong> · {{ row.harness|default("—") }} · {{ row.status }} · {{ number(row.candidate_seconds|default(none)) }} s</summary>
+<p>Run {{ row.id }} · Experiment {{ row.experiment_id }}{% if row.reason %} · {{ row.reason }}{% endif %}</p>
+<p>
+{% for name, label in [('summary.json','Summary'),('logs/stdout.log','Output'),('logs/stderr.log','Errors'),('logs/events.jsonl','Events'),('changes.diff','Diff'),('evaluation/results.json','Evaluation'),('telemetry/system.csv','System samples'),('telemetry/gpu.csv','GPU samples'),('telemetry/inference.jsonl','Inference samples')] %}
+{% set href = artifact(row.id, name) %}{% if href %}<a href="{{ href }}">{{ label }}</a> · {% endif %}
+{% endfor %}
+</p>
+{% if row.scores %}
+<table><thead><tr><th>Source</th><th>Score</th><th>Coverage</th></tr></thead><tbody>
+{% for source, score in row.scores.items() %}
+<tr><td>{{ source }}</td><td>{{ number(score.score) }}</td><td>{{ "%.0f"|format(score.coverage * 100) }}%</td></tr>
+{% endfor %}</tbody></table>
+{% endif %}
+{% if row.checks %}
+<table><thead><tr><th>Check</th><th>Outcome</th><th>Reason</th></tr></thead><tbody>
+{% for check in row.checks %}<tr><td>{{ check.description }}</td><td>{{ check.status }}</td><td>{{ check.reason }}{% if check.metrics and 'f1' in check.metrics %} Precision {{ number(check.metrics.precision) }} · Recall {{ number(check.metrics.recall) }} · F1 {{ number(check.metrics.f1) }}{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+<div class="captures">
+{% for size in ['desktop','mobile'] %}
+{% set capture = screenshot(row.id, size + '.png') %}
+{% if capture %}<img loading="lazy" src="{{ capture }}" alt="{{ row.task_name }} dashboard at {{ size }} viewport">{% endif %}
+{% endfor %}
+</div>
+<details><summary>Configuration and metrics</summary><pre>{{ {'model': row.requested_model|default(none), 'harness_version': row.harness_version|default(none), 'agents': row.agents|default([]), 'telemetry': row.telemetry|default(none), 'hardware': row.hardware|default(none), 'unsupported_parameters': row.unsupported_parameters|default([])}|tojson(indent=2) }}</pre></details>
+</details>
+{% endfor %}
+<script type="application/json" id="plot-data">{{ {'points': points, 'series': series}|tojson }}</script>
+<script>
+const chartData = JSON.parse(document.getElementById("plot-data").textContent);
+const shades = ["#4177d1", "#c5662b", "#248077", "#a04bae", "#688b2c"];
+function chart(canvas, xmax, ymax, xlabel, ylabel, draw) {
+  const ctx = canvas.getContext("2d");
+  const x = v => 65 + (canvas.width - 95) * v / Math.max(1, xmax);
+  const y = v => canvas.height - 45 - (canvas.height - 75) * v / Math.max(1, ymax);
+  ctx.font = "13px system-ui";
+  ctx.fillStyle = ctx.strokeStyle = getComputedStyle(canvas).color;
+  ctx.globalAlpha = .55;
+  ctx.beginPath(); ctx.moveTo(x(0), y(ymax)); ctx.lineTo(x(0), y(0)); ctx.lineTo(x(xmax), y(0)); ctx.stroke();
+  ctx.fillText(ylabel, 65, 18); ctx.fillText(xlabel, 65, canvas.height - 8);
+  ctx.fillText(String(Math.round(ymax * 10) / 10), 15, y(ymax) + 5);
+  ctx.fillText(String(Math.round(xmax * 10) / 10), x(xmax) - 28, y(0) + 18);
+  ctx.globalAlpha = 1;
+  draw(ctx, x, y);
+}
+if (chartData.points.length) {
+  const labels = [...new Set(chartData.points.map(p => p.harness))];
+  chart(document.getElementById("scatter"), Math.max(...chartData.points.map(p => p.seconds), 1), 100,
+    "Candidate seconds", "Objective score", (ctx, x, y) => {
+      chartData.points.forEach(point => {
+        ctx.fillStyle = shades[labels.indexOf(point.harness) % shades.length];
+        ctx.globalAlpha = .25 + .75 * point.coverage;
+        ctx.beginPath(); ctx.arc(x(point.seconds), y(point.score), 5, 0, 2 * Math.PI); ctx.fill();
+      });
+    });
+  const key = document.getElementById("point-key");
+  labels.forEach((label, index) => {
+    const item = document.createElement("span");
+    item.style.color = shades[index % shades.length];
+    item.textContent = "● " + label + "  ";
+    key.append(item);
+  });
+}
+for (const series of chartData.series) {
+  const container = document.getElementById("series");
+  const graph = document.createElement("canvas");
+  graph.width = 540; graph.height = 210;
+  graph.setAttribute("role", "img");
+  graph.setAttribute("aria-label", series.label + " for run " + series.run);
+  container.append(graph);
+  chart(graph, Math.max(...series.values.map(v => v[0]), 1), Math.max(...series.values.map(v => v[1]), 1),
+    "Seconds · " + series.run.slice(0, 8), series.label, (ctx, x, y) => {
+      ctx.strokeStyle = ctx.fillStyle = shades[0];
+      ctx.beginPath();
+      series.values.forEach(([a,b], index) => index ? ctx.lineTo(x(a), y(b)) : ctx.moveTo(x(a), y(b)));
+      ctx.stroke();
+      if (series.values.length === 1) {const [a,b] = series.values[0]; ctx.fillRect(x(a)-2, y(b)-2, 4, 4);}
+    });
+}
+</script>
+</html>

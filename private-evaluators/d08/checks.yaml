@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "owner",
+      "description": "Cross-file answer",
+      "files": [
+        {
+          "path": "owner.txt",
+          "equals": "Team Willow"
+        }
+      ]
+    }
+  ]
+}

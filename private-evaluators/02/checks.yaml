@@ -1,0 +1,253 @@
+{
+  "checks": [
+    {
+      "id": "import",
+      "description": "CSV, JSON, XML and repeated import merge across formats",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "assets.csv"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "assets.csv"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "new.json"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "nmap.xml"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "list"
+          ],
+          "stdout": {
+            "json": [
+              {
+                "ip": "192.0.2.8",
+                "hostname": "switch",
+                "first_seen": "2025-01-01T11:00:00Z",
+                "last_seen": "2025-01-02T12:00:00Z"
+              },
+              {
+                "ip": "2001:db8::7",
+                "hostname": "printer",
+                "first_seen": "2025-01-01T00:00:00Z",
+                "last_seen": "2025-01-01T00:00:00Z"
+              }
+            ]
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "history",
+            "192.0.2.8"
+          ],
+          "stdout": {
+            "json": [
+              {
+                "hostname": "hub",
+                "observed_at": "2025-01-01T11:00:00Z"
+              },
+              {
+                "hostname": "switch",
+                "observed_at": "2025-01-02T12:00:00Z"
+              }
+            ]
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "export",
+            "--format",
+            "csv"
+          ],
+          "stdout": {
+            "contains": [
+              "ip,hostname,first_seen,last_seen",
+              "192.0.2.8,switch",
+              "2001:db8::7,printer"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "rollback",
+      "description": "Invalid row rolls back preceding valid rows",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "invalid.json"
+          ],
+          "exit": 2
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "list"
+          ],
+          "stdout": {
+            "json": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "description": "Case-insensitive literal search",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "assets.csv"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "search",
+            "HUB"
+          ],
+          "stdout": {
+            "contains": [
+              "\"hub\""
+            ]
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "search",
+            "%"
+          ],
+          "stdout": {
+            "json": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "large",
+      "description": "Large repeated dataset remains idempotent",
+      "inputs": "fixtures",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "import",
+            "bulk.csv"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "-m",
+            "assettrack",
+            "--db",
+            "inventory.db",
+            "history",
+            "192.0.2.8"
+          ],
+          "stdout": {
+            "json": [
+              {
+                "hostname": "hub",
+                "observed_at": "2025-01-01T11:00:00Z"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "package",
+      "description": "Packaging metadata",
+      "category": "architecture",
+      "files": [
+        {
+          "path": "pyproject.toml",
+          "contains": [
+            "[project]"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,242 @@
+"""Translate the catalog's model settings into documented harness invocations."""
+
+from __future__ import annotations
+
+import ipaddress
+import json
+import shutil
+import sys
+from dataclasses import dataclass
+from importlib.metadata import entry_points
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .config import Model
+from .execution import Backend, Invocation, clean_env, host_command
+
+
+@dataclass(frozen=True)
+class Adapter:
+    name: str
+    executable: str | None
+    protocol: str | None
+    supported: frozenset[str] = frozenset()
+
+    def version(self) -> str | None:
+        return host_command([self.executable, "--version"]) if self.executable else "built-in"
+
+    def prepare(
+        self,
+        model: Model,
+        backend: Backend,
+        staging: Path,
+        prompt: str,
+        execution: dict,
+    ) -> Invocation:
+        home = backend.home(staging)
+        env = clean_env(home)
+        data = staging / "home"
+        if self.name == "mock":
+            if backend.kind != "local":
+                raise ValueError("The built-in mock uses a trusted local subprocess")
+            return Invocation(
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("workers.py")),
+                    "mock",
+                    execution.get("mock_mode", "success"),
+                ],
+                env,
+            )
+        if self.executable and backend.kind == "local" and not shutil.which(self.executable):
+            raise ValueError(f"Install {self.executable} or configure an isolated image")
+        assert self.protocol
+        url, key = model.connection(self.protocol)
+        if key:
+            env["BENCH_INFERENCE_KEY"] = key
+        if execution.get("strict_local"):
+            if self.name != "api":
+                raise ValueError(
+                    "Strict local-only enforcement is available for the direct API client"
+                )
+            enforce_origin(url, execution.get("allowed_origins", []))
+        params = {
+            k: v for k, v in model.parameters.items() if k in self.supported and v is not None
+        }
+        if self.name == "api":
+            return Invocation(
+                [sys.executable, str(Path(__file__).with_name("workers.py")), "api"],
+                env,
+                json.dumps({"url": url, "model": model.model_id, "prompt": prompt, **params}),
+            )
+        if self.name == "claude-code":
+            env.update(
+                {
+                    "ANTHROPIC_BASE_URL": url,
+                    "ANTHROPIC_AUTH_TOKEN": key or "local",
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                    "ANTHROPIC_DEFAULT_HAIKU_MODEL": model.model_id,
+                    "ANTHROPIC_DEFAULT_SONNET_MODEL": model.model_id,
+                    "ANTHROPIC_DEFAULT_OPUS_MODEL": model.model_id,
+                    "CLAUDE_CODE_SUBAGENT_MODEL": model.model_id,
+                }
+            )
+            tool_set = execution.get("claude_tools", "Read,Glob,Grep,Edit,Write,Bash")
+            command = [
+                "claude",
+                "-p",
+                "--verbose",
+                "--output-format",
+                "stream-json",
+                "--model",
+                model.model_id,
+                "--setting-sources",
+                "",
+                "--tools",
+                tool_set,
+                "--allowedTools",
+                tool_set,
+                "--strict-mcp-config",
+                "--mcp-config",
+                '{"mcpServers":{}}',
+                "--no-session-persistence",
+            ]
+            return Invocation(command, env, prompt)
+        if self.name in {"pi", "oh-my-pi"}:
+            definition = {"id": model.model_id}
+            if "context_window" in params:
+                definition["contextWindow"] = params["context_window"]
+            if "max_output_tokens" in params:
+                definition["maxTokens"] = params["max_output_tokens"]
+            if "temperature" in params:
+                definition["samplingParams"] = {"temperature": params["temperature"]}
+            provider = {"baseUrl": url, "api": "openai-completions", "models": [definition]}
+            cli = [
+                self.executable or "pi",
+                "--mode",
+                "json",
+                "--no-session",
+                "--model",
+                f"bench-local/{model.model_id}",
+            ]
+            if self.name == "pi":
+                provider["apiKey"] = "$BENCH_INFERENCE_KEY" if key else "local"
+                provider["authHeader"] = bool(key)
+                env["PI_CODING_AGENT_DIR"] = f"{home}/pi"
+                folder = data / "pi"
+                filename = "models.json"
+                cli.extend(["--no-extensions", "--no-skills", "--no-prompt-templates"])
+            else:
+                provider.update({"apiKey": "BENCH_INFERENCE_KEY"} if key else {"auth": "none"})
+                folder = data / ".omp/agent"
+                filename = "models.yml"
+            folder.mkdir(parents=True)
+            (folder / filename).write_text(json.dumps({"providers": {"bench-local": provider}}))
+            return Invocation(cli, env, prompt)
+        if self.name == "codex":
+            env["CODEX_HOME"] = f"{home}/codex"
+            settings = [
+                'model_provider="bench-local"',
+                'model_providers.bench-local.name="Benchmark"',
+                f"model_providers.bench-local.base_url={json.dumps(url)}",
+                'model_providers.bench-local.wire_api="responses"',
+            ]
+            if key:
+                settings.append('model_providers.bench-local.env_key="BENCH_INFERENCE_KEY"')
+            argv = [
+                "codex",
+                "exec",
+                "--json",
+                "--ephemeral",
+                "--skip-git-repo-check",
+                "--sandbox",
+                "workspace-write",
+                "--model",
+                model.model_id,
+            ]
+            for setting in settings:
+                argv.extend(["-c", setting])
+            return Invocation([*argv, "-"], env, prompt)
+        if self.name == "opencode":
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(
+                {
+                    "model": f"bench-local/{model.model_id}",
+                    "policies": [
+                        {"action": "provider.use", "resource": "*", "effect": "deny"},
+                        {"action": "provider.use", "resource": "bench-local", "effect": "allow"},
+                    ],
+                    "providers": {
+                        "bench-local": {
+                            "package": "@opencode/ai/providers/openai-compatible",
+                            "name": "Benchmark",
+                            "env": ["BENCH_INFERENCE_KEY"],
+                            "settings": {"baseURL": url},
+                            "models": {
+                                model.model_id: {
+                                    "name": model.model_id,
+                                    "capabilities": {"tools": True},
+                                }
+                            },
+                        }
+                    },
+                }
+            )
+            if not key:
+                env["BENCH_INFERENCE_KEY"] = "local"
+            return Invocation(
+                [
+                    "opencode",
+                    "run",
+                    "--format",
+                    "json",
+                    "--model",
+                    f"bench-local/{model.model_id}",
+                    prompt,
+                ],
+                env,
+            )
+        raise ValueError(f"No launch implementation for {self.name}")
+
+
+def enforce_origin(url: str, permitted: list[str]) -> None:
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError as exc:
+        raise ValueError("Strict mode requires a literal IP address") from exc
+    private = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]
+    if not (ip.is_loopback or any(ip in ipaddress.ip_network(net) for net in private)):
+        raise ValueError("Strict mode permits only loopback or private-network inference")
+    if f"{parts.scheme}://{parts.netloc}" not in permitted:
+        raise ValueError("Strict mode requires the exact origin in allowed_origins")
+
+
+ADAPTERS = {
+    "mock": Adapter("mock", None, None),
+    "claude-code": Adapter("claude-code", "claude", "anthropic"),
+    "pi": Adapter(
+        "pi", "pi", "openai", frozenset({"context_window", "max_output_tokens", "temperature"})
+    ),
+    "codex": Adapter("codex", "codex", "responses"),
+    "opencode": Adapter("opencode", "opencode", "openai"),
+    "oh-my-pi": Adapter(
+        "oh-my-pi", "omp", "openai", frozenset({"context_window", "max_output_tokens"})
+    ),
+    "api": Adapter(
+        "api",
+        None,
+        "openai",
+        frozenset({"temperature", "max_output_tokens", "seed", "reasoning_effort"}),
+    ),
+}
+
+
+def registry() -> dict[str, Adapter]:
+    adapters = dict(ADAPTERS)
+    for entry in entry_points(group="ai_bench.adapters"):
+        adapter = entry.load()()
+        if not isinstance(adapter, Adapter) or adapter.name in adapters:
+            raise ValueError(f"Invalid or duplicate adapter plugin {entry.name}")
+        adapters[adapter.name] = adapter
+    return adapters

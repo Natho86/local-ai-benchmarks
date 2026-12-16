@@ -1,0 +1,13 @@
+{
+  "id": "d13",
+  "name": "Observable file generation",
+  "description": "Create artifact.txt with the single line WORKSPACE_OK. Preserve keep.txt.",
+  "version": "1.0.0",
+  "difficulty": "Diagnostic",
+  "capabilities": [
+    "tools"
+  ],
+  "timeout": "2m",
+  "requirements": [],
+  "direct": false
+}

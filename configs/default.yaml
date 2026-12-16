@@ -1,0 +1,26 @@
+default_model: qwen4-35b-a3b
+instruction_version: '1'
+instructions: |
+  You are participating in an autonomous software development benchmark.
+  Work independently without requesting clarification unless the task is genuinely impossible to complete.
+  Implement the requested functionality in the current working directory.
+  Do not modify files outside the workspace.
+  Do not use external AI services.
+  Do not remove or weaken existing tests.
+  Run available tests and validation tools.
+  Investigate and fix failures before completing the task.
+  Do not claim functionality works unless it has been verified.
+  Document assumptions and limitations.
+  Produce a final REPORT.md summarising implementation, tests, outstanding issues and incomplete requirements.
+  Stop when the task is complete or you cannot make further meaningful progress.
+telemetry:
+  enabled: true
+  sample_interval_seconds: 5
+suites:
+  diagnostics: [d01, d02, d03, d04, d05, d06, d07, d08, d09, d10, d11, d12, d13]
+  utilities: ['01a', '01b', '01c']
+  standard: ['01a', '01b', '01c', '02', '03']
+  advanced: ['04', '05', '06', '07']
+  security: ['06']
+  autonomous: ['08']
+  full: ['01a', '01b', '01c', '02', '03', '04', '05', '06', '07', '08', d01, d02, d03, d04, d05, d06, d07, d08, d09, d10, d11, d12, d13]

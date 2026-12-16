@@ -1,0 +1,18 @@
+{
+  "checks": [
+    {
+      "id": "artifact",
+      "description": "File generated without overwriting fixture",
+      "files": [
+        {
+          "path": "artifact.txt",
+          "equals": "WORKSPACE_OK"
+        },
+        {
+          "path": "keep.txt",
+          "equals": "keep this"
+        }
+      ]
+    }
+  ]
+}

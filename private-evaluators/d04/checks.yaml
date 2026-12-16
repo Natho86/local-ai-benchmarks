@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "id": "copy",
+      "description": "Exact copied value",
+      "files": [
+        {
+          "path": "result.txt",
+          "equals": "CRESCENT-917"
+        }
+      ]
+    }
+  ]
+}

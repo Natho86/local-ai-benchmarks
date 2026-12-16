@@ -1,0 +1,323 @@
+{
+  "checks": [
+    {
+      "id": "restart",
+      "description": "Due retry survives restart and is never executed early",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "create",
+            "file.txt"
+          ],
+          "stdout": {
+            "equals": "1"
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "configure",
+            "1",
+            "--limit",
+            "2"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "temporary",
+            "--now",
+            "100"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "success",
+            "--now",
+            "104"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "show",
+            "1"
+          ],
+          "stdout": {
+            "json": {
+              "id": 1,
+              "path": "file.txt",
+              "state": "retrying",
+              "attempts": 1,
+              "retry_limit": 2,
+              "next_retry": 105
+            }
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "temporary",
+            "--now",
+            "105"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "show",
+            "1"
+          ],
+          "stdout": {
+            "json": {
+              "id": 1,
+              "path": "file.txt",
+              "state": "retrying",
+              "attempts": 2,
+              "retry_limit": 2,
+              "next_retry": 115
+            }
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "success",
+            "--now",
+            "115"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "show",
+            "1"
+          ],
+          "stdout": {
+            "json": {
+              "id": 1,
+              "path": "file.txt",
+              "state": "succeeded",
+              "attempts": 3,
+              "retry_limit": 2,
+              "next_retry": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "manual",
+      "description": "Permanent failure never retries automatically, manual retry resets the budget",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "create",
+            "file.txt"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "configure",
+            "1",
+            "--limit",
+            "1"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "permanent",
+            "--now",
+            "10"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "success",
+            "--now",
+            "20"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "show",
+            "1"
+          ],
+          "stdout": {
+            "contains": [
+              "\"failed\""
+            ]
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "retry",
+            "1",
+            "--now",
+            "25"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "temporary",
+            "--now",
+            "25"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "process",
+            "1",
+            "temporary",
+            "--now",
+            "30"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "show",
+            "1"
+          ],
+          "stdout": {
+            "json": {
+              "id": 1,
+              "path": "file.txt",
+              "state": "failed",
+              "attempts": 2,
+              "retry_limit": 1,
+              "next_retry": null
+            }
+          }
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "jobs.db",
+            "web",
+            "1"
+          ],
+          "stdout": {
+            "contains": [
+              "failed",
+              "file.txt"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "migration",
+      "description": "Existing jobs remain readable when schema upgrades",
+      "steps": [
+        {
+          "argv": [
+            "python3",
+            "-c",
+            "import sqlite3; d=sqlite3.connect('old.db'); d.executescript(\"CREATE TABLE jobs(id INTEGER PRIMARY KEY,path TEXT,state TEXT); INSERT INTO jobs VALUES(7,'legacy.txt','succeeded')\"); d.close()"
+          ]
+        },
+        {
+          "argv": [
+            "python3",
+            "batchdesk.py",
+            "--db",
+            "old.db",
+            "show",
+            "7"
+          ],
+          "stdout": {
+            "json": {
+              "id": 7,
+              "path": "legacy.txt",
+              "state": "succeeded",
+              "attempts": 0,
+              "retry_limit": 3,
+              "next_retry": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

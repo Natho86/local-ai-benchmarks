@@ -1,0 +1,34 @@
+{
+  "hostname": "inventory-lab",
+  "os": {
+    "caption": "Windows Lab"
+  },
+  "cpu": [
+    {
+      "name": "Fixture CPU"
+    }
+  ],
+  "memory": {
+    "bytes": 8192
+  },
+  "disks": [
+    {
+      "drive": "C:"
+    }
+  ],
+  "software": [
+    {
+      "name": "Fixture Tool"
+    }
+  ],
+  "services": [
+    {
+      "name": "Spooler"
+    }
+  ],
+  "ports": [
+    {
+      "port": 8080
+    }
+  ]
+}
