@@ -48,6 +48,7 @@ class Telemetry:
         self.gpu: dict[str, tuple[float, float]] = {}
         self.nvidia = True
         self.candidate: psutil.Process | None = None
+        self.strata_token_start: dict[str, int] | None = None
 
     def track(self, pid: int) -> None:
         try:
@@ -87,6 +88,12 @@ class Telemetry:
     def __enter__(self):
         if self.settings.get("enabled", True):
             self.directory.mkdir(exist_ok=True)
+            remote = self.settings.get("remote", {})
+            if remote.get("adapter") == "strata":
+                try:
+                    self.strata_token_start = self.strata_totals(remote)
+                except (OSError, ValueError, urllib.error.URLError):
+                    self.summary["strata_server_tokens"] = {"status": "unavailable"}
             self.thread.start()
         return self
 
@@ -94,6 +101,43 @@ class Telemetry:
         self.stop.set()
         if self.thread.is_alive():
             self.thread.join(timeout=8)
+        remote = self.settings.get("remote", {})
+        if remote.get("adapter") == "strata":
+            try:
+                end = self.strata_totals(remote)
+                start = self.strata_token_start
+                if start is not None:
+                    keys = ("prompt_tokens", "generated_tokens")
+                    self.summary["strata_server_tokens"] = {
+                        "scope": "Strata server cumulative counter delta during run",
+                        "input_tokens": end["prompt_tokens"] - start["prompt_tokens"],
+                        "output_tokens": end["generated_tokens"] - start["generated_tokens"],
+                        "counter_reset": any(end[key] < start[key] for key in keys),
+                    }
+                    if self.summary["strata_server_tokens"]["counter_reset"]:
+                        self.summary["strata_server_tokens"].update(input_tokens=None, output_tokens=None)
+                else:
+                    self.summary["strata_server_tokens"] = {"status": "unavailable"}
+            except (OSError, ValueError, urllib.error.URLError):
+                self.summary["strata_server_tokens"] = {"status": "unavailable"}
+
+    def strata_totals(self, config: dict) -> dict[str, int]:
+        url = os.environ.get(config.get("url_env", ""), "")
+        parts = urlsplit(url)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password or parts.query:
+            raise ValueError("Invalid Strata metrics URL")
+        token = os.environ.get(config.get("token_env", ""), "")
+        if not token:
+            raise ValueError("Missing Strata metrics token")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+        with opener.open(request, timeout=2) as response:
+            sample = json.loads(response.read(65536))
+        totals = sample.get("totals", {}) if isinstance(sample, dict) else {}
+        values = {"prompt_tokens": totals.get("prompt_tokens"), "generated_tokens": totals.get("generated_tokens")}
+        if any(type(value) is not int or value < 0 for value in values.values()):
+            raise ValueError("Strata metrics response has no valid token counters")
+        return values
 
     def row(self, filename: str, fields: dict) -> None:
         path = self.directory / filename

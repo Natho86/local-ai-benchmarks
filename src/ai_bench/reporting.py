@@ -92,6 +92,8 @@ def render(rows: list[dict], format_name: str, output: Path, runs: Path) -> None
             "status",
             "seconds",
             "candidate_seconds",
+            "strata_input_tokens",
+            "strata_output_tokens",
             "score",
             "coverage",
         ]
@@ -100,15 +102,21 @@ def render(rows: list[dict], format_name: str, output: Path, runs: Path) -> None
             writer.writeheader()
             for row in rows:
                 objective = row.get("scores", {}).get("objective", {})
-                values = {**row, **objective}
+                server_tokens = row.get("telemetry", {}).get("strata_server_tokens", {})
+                values = {
+                    **row,
+                    **objective,
+                    "strata_input_tokens": server_tokens.get("input_tokens"),
+                    "strata_output_tokens": server_tokens.get("output_tokens"),
+                }
                 writer.writerow({field: spreadsheet(values.get(field)) for field in fields})
         return
     if format_name == "markdown":
         lines = [
             "# Benchmark report",
             "",
-            "| Run | Task | Harness | Status | Objective | Coverage |",
-            "| --- | --- | --- | --- | ---: | ---: |",
+            "| Run | Task | Harness | Status | Strata input tokens | Strata output tokens | Objective | Coverage |",
+            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
         ]
         for row in rows:
             evidence = row.get("scores", {}).get("objective", {})
@@ -121,6 +129,8 @@ def render(rows: list[dict], format_name: str, output: Path, runs: Path) -> None
                         row.get("task", "—"),
                         row.get("harness", "—"),
                         row["status"],
+                        (row.get("telemetry", {}).get("strata_server_tokens") or {}).get("input_tokens", "—"),
+                        (row.get("telemetry", {}).get("strata_server_tokens") or {}).get("output_tokens", "—"),
                         number(evidence.get("score")),
                         f"{evidence.get('coverage', 0):.0%}",
                     )
